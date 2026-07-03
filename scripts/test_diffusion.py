@@ -1,13 +1,13 @@
 """Diffusion-prior smoke test: load every pretrained model in
-configs/pretrain/ and draw a short unconditional sample on CPU.
+configs/pretrain/ and draw a short unconditional sample.
 
 PASS = checkpoint loads into the instantiated architecture and the sampler
 returns a finite tensor of the right shape; sample quality is NOT the
-criterion (use full sampler.num_steps on a GPU for that). Previews land in
-exps/pretrain_smoke/<name>.png (min-max normalized).
+criterion (use the full per-config sampler.num_steps for that). Previews
+land in exps/pretrain_smoke/<name>.png (min-max normalized).
 
-Run from the repo root:
-    python scripts/test_diffusion.py [--steps 8] [name ...]
+Run from the repo root (device defaults to cuda when available):
+    python scripts/test_diffusion.py [--steps 8] [--device cpu|cuda] [name ...]
 """
 import argparse
 import sys
@@ -37,10 +37,10 @@ def save_preview(x, path):
     Image.fromarray(arr).save(path)
 
 
-def run(cfg_path, steps, out_dir):
+def run(cfg_path, steps, out_dir, device):
     cfg = OmegaConf.load(cfg_path)
     t0 = time.time()
-    net = load_pretrain(cfg)
+    net = load_pretrain(cfg, device=device)
     n_params = sum(p.numel() for p in net.parameters())
     print(f"  loaded {type(net).__name__}: {n_params / 1e6:.1f}M params, "
           f"{net.img_channels}ch @{net.img_resolution}, "
@@ -51,7 +51,8 @@ def run(cfg_path, steps, out_dir):
     sde = sampler_cfg.pop('sde', False)
     sampler_cfg['num_steps'] = steps
     sched = Scheduler(**sampler_cfg)
-    x = torch.randn(1, net.img_channels, net.img_resolution, net.img_resolution)
+    x = torch.randn(1, net.img_channels, net.img_resolution, net.img_resolution,
+                    device=device)
     x = x * sched.sigma_max
     t0 = time.time()
     with torch.no_grad():
@@ -68,8 +69,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('names', nargs='*', help='pretrain config names (default: all)')
     ap.add_argument('--steps', type=int, default=8, help='sampler steps for the smoke run')
+    ap.add_argument('--device', default='cuda' if torch.cuda.is_available() else 'cpu')
     args = ap.parse_args()
 
+    print(f"device: {args.device}")
     torch.manual_seed(0)
     root = Path(__file__).resolve().parents[1]
     out_dir = root / 'exps' / 'pretrain_smoke'
@@ -81,7 +84,7 @@ def main():
     for p in paths:
         print(f"=== {p.stem} ===")
         try:
-            ok = run(p, args.steps, out_dir)
+            ok = run(p, args.steps, out_dir, args.device)
         except Exception as e:
             print(f"  ERROR: {type(e).__name__}: {e}")
             ok = False
