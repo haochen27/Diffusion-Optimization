@@ -206,3 +206,27 @@ add a setting to that file instead of a new one. Adding an operator:
 subclass `Operator`/`LinearOperator` with `@register_operator`, add a problem
 config. A future diffusion sampler is just another `Solver` whose
 `solve` uses a prior network.
+
+## References
+
+The benchmark structure and the pretrained domain priors follow
+InverseBench; the diffusion-prior deconvolution direction builds on our
+fluorescence-microscopy work:
+
+```bibtex
+@inproceedings{zheng2025inversebench,
+  title     = {InverseBench: Benchmarking Plug-and-Play Diffusion Priors for Inverse Problems in Physical Sciences},
+  author    = {Zheng, Hongkai and Chu, Wenda and Zhang, Bingliang and Wu, Zihui and Wang, Austin and Feng, Berthy and Zou, Caifeng and others},
+  booktitle = {International Conference on Learning Representations},
+  volume    = {2025},
+  pages     = {90912--90940},
+  year      = {2025}
+}
+
+@article{chen2026improving,
+  title   = {Improving Richardson--Lucy Deconvolution with Diffusion Priors for Fluorescence Microscopy},
+  author  = {Chen, Hao and Howard, Scott S.},
+  journal = {arXiv preprint arXiv:2606.25924},
+  year    = {2026}
+}
+```
