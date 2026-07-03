@@ -1,0 +1,15 @@
+name: mala
+method:
+  _target_: algo.sampling.MALA
+  num_iters: 3000
+  num_burnin: 800
+  thin: 5
+  step_size: null      # null => 1/(L d^(1/3)); adapted toward target_accept in burn-in
+  target_accept: 0.55
+  num_leapfrog: 1      # 1 = MALA; >1 = HMC (raise target_accept to ~0.65)
+  log_every: 100
+  lam: 50.0
+  constraint: none     # sampling is unconstrained; mean is projected
+  regularizer:
+    _target_: functionals.Tikhonov
+    mode: gradient

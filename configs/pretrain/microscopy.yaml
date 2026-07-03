@@ -1,0 +1,26 @@
+# Fluorescence-microscopy prior (EDM, custom UNet, 1ch @512).
+# sigma_data 0.4; PyTorch-Lightning checkpoint (loader strips the prefix).
+name: microscopy
+ckpt: /groups/showard/hchen27/InverseBench/checkpoints/microscopy.ckpt
+model:
+  _target_: models.microscopy.MicroscopyEDMPrecond
+  img_resolution: 512
+  img_channels: 1
+  label_dim: 0
+  sigma_min: 0.002
+  sigma_max: 80.0
+  sigma_data: 0.4
+  dim: 64
+  dim_mults: [1, 2, 4, 8, 8]
+  time_embedding_dim: 256
+  mid_attn: True
+  attn_heads: 4
+  resnet_block_groups: 8
+sampler:
+  num_steps: 200
+  schedule: linear
+  timestep: poly-7
+  scaling: none
+  sigma_max: 80.0
+  sigma_min: 0.002
+  sde: false

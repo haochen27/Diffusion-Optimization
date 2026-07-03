@@ -1,0 +1,22 @@
+name: motion_blur_poisson
+operator:
+  _target_: operators.MotionBlur
+  kernel_size: 61
+  intensity: 0.5
+  resolution: 256
+  seed: ${seed}
+  padding_mode: circular
+  device: ${device}
+noise:
+  _target_: operators.PoissonNoise
+  scale: 100.0
+data_fidelity:
+  _target_: functionals.PoissonNLL
+  scale: ${problem.noise.scale}
+data:
+  _target_: datasets.FFHQDataset
+  root: /groups/showard/hchen27/WACV2026/dataset/test-ffhq
+  num_images: 5
+  resolution: 256
+evaluator:
+  _target_: eval.ImageEvaluator

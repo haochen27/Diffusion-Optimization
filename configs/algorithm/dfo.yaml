@@ -1,0 +1,13 @@
+name: dfo
+method:
+  _target_: algo.dfo.DFO
+  num_coeffs: 8        # theta = 3 * K * K DCT coefficients
+  method: powell       # powell | nelder-mead | dual_annealing
+  max_fevals: 4000     # per restart
+  num_restarts: 1      # > 1 => multi-start from perturbed DCT warm starts
+  restart_noise: 0.5
+  log_every: 10
+  lam: 5.0
+  regularizer:
+    _target_: functionals.Tikhonov
+    mode: gradient

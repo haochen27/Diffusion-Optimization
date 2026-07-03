@@ -1,0 +1,15 @@
+name: lm
+method:
+  _target_: algo.lm.LM
+  init: auto        # auto = HIO when available
+  num_iters: 30
+  log_every: 5
+  mu_init: 1e-2
+  inner_iters: 30
+  num_restarts: 3
+  restart_noise: 0.2
+  lam: 50.0
+  constraint: box
+  regularizer:
+    _target_: functionals.Tikhonov
+    mode: gradient

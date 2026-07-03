@@ -1,0 +1,16 @@
+# G2 Newton / trust region: Steihaug-CG on the exact Hessian (autograd
+# double-backward), radius adapted from predicted-vs-actual decrease.
+name: newton
+method:
+  _target_: algo.newton.Newton
+  init: default        # spectral/hio = phase-retrieval warm starts
+  num_iters: 30
+  log_every: 5
+  delta0: 1.0
+  eta: 0.1
+  inner_iters: 20
+  lam: 50.0
+  constraint: box
+  regularizer:
+    _target_: functionals.Tikhonov
+    mode: gradient

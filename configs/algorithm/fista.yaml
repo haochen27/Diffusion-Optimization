@@ -1,0 +1,13 @@
+name: fista
+method:
+  _target_: algo.fista.FISTA
+  init: default        # spectral/hio = phase-retrieval warm starts
+  num_iters: 200
+  log_every: 25
+  step_size: null        # null => 1/L; required for nonlinear operators
+  accelerate: true       # false => ISTA
+  lam: 20.0
+  constraint: box
+  regularizer:
+    _target_: functionals.TV
+    iso: true

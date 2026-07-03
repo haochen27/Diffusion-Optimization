@@ -1,0 +1,12 @@
+name: pgd
+method:
+  _target_: algo.gd.PGD
+  num_iters: 300
+  log_every: 25
+  step_size: null
+  momentum: none
+  constraint: box
+  lam: 50.0
+  regularizer:
+    _target_: functionals.Tikhonov
+    mode: gradient

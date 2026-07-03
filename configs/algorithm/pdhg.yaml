@@ -1,0 +1,13 @@
+# G5 PDHG / Chambolle-Pock: matrix-free primal-dual TV solver; works for
+# Gaussian and Poisson data via the fidelity prox (Moreau identity).
+name: pdhg
+method:
+  _target_: algo.pdhg.PDHG
+  num_iters: 400
+  log_every: 25
+  theta: 1.0
+  lam: 20.0
+  constraint: box
+  regularizer:
+    _target_: functionals.TV
+    iso: true

@@ -1,0 +1,13 @@
+name: admm
+method:
+  _target_: algo.admm.ADMM
+  num_iters: 60
+  log_every: 10
+  rho: 1.0
+  mode: auto           # reg_split (Gaussian) / data_split (Poisson KL prox = Poisson MAP)
+  inner_iters: 20
+  lam: 20.0
+  constraint: box
+  regularizer:
+    _target_: functionals.TV
+    iso: true

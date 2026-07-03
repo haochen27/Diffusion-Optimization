@@ -1,0 +1,208 @@
+# DiffOps
+
+Classical optimization pipeline for imaging inverse problems
+`y = H(x) + Gaussian noise` or `y = Poisson(H(x))`. Every solver minimizes
+
+```
+U(x) = D(y, H(x)) + lam * R(x) + I_C(x)
+```
+
+with a pluggable data term `D` (Gaussian least-squares / Poisson NLL), a
+pluggable regularizer `R` (`functionals/regularizers.py`), and an optional box
+constraint. The structure (Hydra configs, `algo/` one file per design, `exps/`
+results tree) follows InverseBench; pretrained domain diffusion priors are
+already loadable (`configs/pretrain/`, `models/`) so diffusion samplers can
+slot in as new `algo/` entries next.
+
+## Quickstart
+
+```bash
+module load pytorch/2.9.1        # provides torch + hydra + piq + scipy
+bash download.sh                 # one-time: KernelWizard ckpt for nonlinear_blur
+
+python main.py problem=gaussian_blur algorithm=fista exp_name=demo
+python main.py problem=gaussian_blur_poisson algorithm=rl
+python main.py problem=phase_retrieval algorithm=lm
+bash scripts/run_all.sh          # full problems x algorithms sweep
+python scripts/test_adjoints.py  # adjoint dot-tests + grad/prox checks
+python scripts/test_diffusion.py # load + sample every diffusion prior (CPU)
+```
+
+Results land in `exps/<problem>/<algorithm>/<exp_name>/`: resolved
+`config.yaml`, `log.txt`, `result_<id>.pt` (observation/recon/target/history),
+`compare_<id>.png` (observation | recon | target), `metrics.json`
+(per-image + aggregate PSNR/SSIM/LPIPS/data-misfit). Existing `result_*.pt`
+are reused (per-image resume), so delete the exp dir to recompute.
+
+## Conventions
+
+Images are `(1, 3, 256, 256)` float32 in `[0, 1]` (FFHQ test images
+49000–49004 from WACV2026, resized from 512). Measurements are seeded per
+image (`seed*10000 + id`), so every solver sees identical `y`.
+
+## Solvers (design groups G1–G9)
+
+One file per *design*; variants of the same design are settings, not new
+files or configs. Each class declares its slot as
+`design = (group, method, A-technique, B-technique)`, logged at startup:
+groups G1–G9 name the solver families, A1–A9 the ways a data term can be
+engaged (direct solve, Krylov, gradient, Newton linearization, EM,
+reweighting, prox/projection, sampling, black-box), and B0–B5 the ways a
+regularizer or constraint enters (early stop, quadratic fold-in, prox,
+projection, split/dual, sampling prior) — definitions in `algo/base.py`.
+
+| config | class | group | idea (variant settings) |
+|---|---|---|---|
+| `wiener` | Wiener | G1 | one-shot FFT Tikhonov filter; `filter=tsvd` = spectral truncation |
+| `cg` | CG | G1 | CGLS on regularized normal equations, matrix-free |
+| `gd` | GD | G2 | gradient descent + Nesterov, autograd (all operators) |
+| `pgd` | PGD | G3 | projected gradient (box/nonneg), in `gd.py` |
+| `lbfgs` | LBFGS | G2 | torch L-BFGS with strong-Wolfe line search |
+| `lm` | LM | G2 | Levenberg–Marquardt via jvp/vjp CG; HIO/ER warm start + restarts for phase retrieval |
+| `newton` | Newton | G2 | trust-region Newton-CG on the exact Hessian (autograd HVPs, Steihaug) |
+| `fista` | FISTA | G4 | proximal gradient + momentum; `accelerate=false` = ISTA |
+| `dr` | DouglasRachford | G4 | reflected data-prox / reg-prox splitting (= relaxed HIO on phase retrieval); `method=raar` = RAAR |
+| `admm` | ADMM | G5 | reg-split (Gaussian, FFT/CG x-step) or data-split (Poisson KL prox = Poisson MAP) |
+| `pdhg` | PDHG | G5 | Chambolle–Pock primal-dual TV, matrix-free; Gaussian and Poisson |
+| `rl` | RichardsonLucy | G6 | multiplicative EM for Poisson; `num_subsets>1` = OSEM, `tv_lam>0` = TV-MAP |
+| `irls` | IRLS | G7 | Huber reweighted least squares (robust) |
+| `dfo` | DFO | G8 | Powell/Nelder-Mead/annealing over 8x8 DCT coeffs; `num_restarts` = multi-start |
+| `mh` | MH | G9 | random-walk Metropolis-Hastings (gradient-free), in `sampling.py` |
+| `mala` | MALA | G9 | Langevin sampling; `num_leapfrog>1` = HMC; mean + pixelwise std, in `sampling.py` |
+| `smc` | SMC | G9 | sequential Monte Carlo: tempering ladder + resampling + tempered moves, in `sampling.py` |
+
+Regularizers (`functionals/regularizers.py`, pick via
+`algorithm.method.regularizer` + `lam`): `Zero`, `Tikhonov`
+(identity/gradient), `TV` (smoothed grad + Chambolle prox), `L1Wavelet`
+(orthonormal Haar), `Nonneg`/`Box`.
+
+## Solver x problem compatibility
+
+Enforced by `Solver.check_compat()`; `main.py` logs the reason and exits
+cleanly, so sweeps never crash.
+
+| solver | SR | inpaint | g-blur | m-blur | phase-ret | nl-blur | HDR | Gaussian | Poisson |
+|---|---|---|---|---|---|---|---|---|---|
+| wiener | – | – | Y | Y | – | – | – | Y | – |
+| cg, irls | Y | Y | Y | Y | – | – | – | Y | – |
+| gd, lbfgs, newton, pgd, mala, mh, smc | Y | Y | Y | Y | Y | Y | Y* | Y | Y |
+| lm | Y | Y | Y | Y | Y | Y | Y* | Y | – |
+| fista | Y | Y | Y | Y | Y† | Y† | Y† | Y | Y |
+| dr | Y | Y | Y | Y | Y | – | – | Y | – |
+| admm | Y | Y | Y | Y | – | – | – | Y | Y |
+| pdhg | Y | Y | Y | Y | – | – | – | Y | Y |
+| rl | – | Y | Y | Y | – | – | – | – | Y |
+
+\* HDR gradients vanish in saturated regions — runs, but clipped content is
+unrecoverable classically. † needs an explicit `step_size` on nonlinear
+operators. RL rejects SR (bicubic kernel has negative lobes). Phase-retrieval
+metrics are computed up to the global rot180 ambiguity.
+
+## Design coverage (the classical method map)
+
+The classical inverse-problem toolbox factors into the named methods below
+(grouped G1–G9). How each maps onto the design files above — directly, as a
+setting of the same design, or why it is deliberately absent.
+
+| G | method | status / how to run |
+|---|---|---|
+| G1 | Closed Form / Normal Equations | not built: dense `H^T H` is infeasible at 256²×3; the A1 direct solve is realized spectrally by `wiener` and by ADMM's FFT x-step |
+| G1 | SVD / Spectral Filtering | `algorithm=wiener algorithm.method.filter=tsvd` |
+| G1 | Wiener / Tikhonov Filtering | `algorithm=wiener` |
+| G1 | CG / CGLS / LSQR | `algorithm=cg` (early stopping via `num_iters`/`tol` = B0 semi-convergence) |
+| G2 | Gradient Descent / Momentum | `algorithm=gd` (`momentum: none/nesterov/heavy_ball`) |
+| G2 | BFGS / L-BFGS | `algorithm=lbfgs` |
+| G2 | Newton / Trust Region | `algorithm=newton` (Steihaug trust-region Newton-CG, autograd Hessian-vector products) |
+| G2 | Gauss-Newton / Levenberg-Marquardt | `algorithm=lm` |
+| G3 | Projected Gradient | `algorithm=pgd` |
+| G3 | L-BFGS-B | not built: torch ships no bound-constrained L-BFGS; `lbfgs` projects only at the end — use `pgd`/`fista` for real constraints |
+| G3 | Active-Set / SQP / Interior-Point | not built: KKT machinery does not pay at 196k-pixel scale without exploitable constraint structure |
+| G4 | ISTA | `algorithm=fista algorithm.method.accelerate=false` |
+| G4 | FISTA | `algorithm=fista` |
+| G4 | Douglas-Rachford / Proximal Splitting | `algorithm=dr` (on phase retrieval: relaxed HIO, which DR generalizes) |
+| G5 | ADMM | `algorithm=admm` |
+| G5 | Split Bregman | ≡ ADMM reg_split for L1/TV (algebraically equivalent Bregman-variable form) |
+| G5 | PDHG / Chambolle-Pock | `algorithm=pdhg` |
+| G6 | EM | = `rl` in this deconvolution setting (the background `b` lives in PoissonNLL) |
+| G6 | Richardson-Lucy / OSEM | `algorithm=rl` (`num_subsets>1` = OSEM) |
+| G6 | Poisson MAP / KL Proximal | `algorithm=admm` on a `*_poisson` problem (auto → data_split = KL prox in the splitting) or `rl` with `tv_lam>0` |
+| G7 | IRLS | `algorithm=irls` |
+| G7 | Robust ADMM | not built: needs an L1/Laplace fidelity class plus an outlier-corruption problem config — the natural next fidelity |
+| G7 | MM / Majorization-Minimization | meta-recipe, not a solver: `irls` and `rl` are its instances |
+| G8 | Nelder-Mead / Powell | `algorithm=dfo` (`method: powell` / `nelder-mead`) |
+| G8 | Simulated Annealing | `algorithm=dfo algorithm.method.method=dual_annealing` |
+| G8 | CMA-ES / Multi-Start | multi-start: `algorithm=dfo algorithm.method.num_restarts=3`; CMA-ES not built (`cma` package not in the cluster module) |
+| G9 | Metropolis-Hastings / Gibbs | `algorithm=mh`; Gibbs not built (no closed-form pixel-block conditionals kept at this scale) |
+| G9 | MALA / HMC | `algorithm=mala`; HMC = `algorithm.method.num_leapfrog=15 algorithm.method.target_accept=0.65` |
+| G9 | SMC / Parallel Tempering / Laplace | SMC: `algorithm=smc` (tempering ladder, ESS resampling, tempered MALA moves); parallel tempering / Laplace bands not built — Laplace around any MAP is a cheap future add-on |
+
+Phase retrieval additionally gets frequency-domain machinery as *operator
+hooks*, so any solver can use it: `hio_init` (Fienup HIO+ER warm start;
+`init=hio`, LM's default via `auto`), `spectral_init` (truncated
+power-iteration spectral initializer in the Wirtinger-flow style;
+`init=spectral` on any solver — `gd init=spectral` is amplitude flow), and
+the magnitude projection `data_proj` that `dr` / `dr method=raar` iterate
+(RAAR needs `lam=0` — its anchor term assumes a pure projection g-step).
+Empirically (5-image sweep): the HIO warm start is the big lever (`gd`
++1.8 dB, `newton` +3.2 dB, matching `lm`/`dr` at ~14 dB with the misfit
+at the noise floor), while the spectral initializer is weak for *pure
+oversampled Fourier* measurements — `F* diag(y^2) F` is convolution with
+the autocorrelation, so its top eigenvector is a low-frequency blob; it
+is the right tool for randomized/coded-diffraction measurements instead.
+
+## Diffusion priors (`configs/pretrain/`)
+
+Pretrained domain diffusion models (EDM/VP preconditioned denoisers
+`net(x, sigma) -> D_x`), loadable on CPU. Architectures live in `models/`
+(EDM SongUNet/DhariwalUNet stack, guided-diffusion ADM, microscopy UNet);
+checkpoints are referenced in place from
+`/groups/showard/hchen27/InverseBench/checkpoints/`. Entry points:
+`models.load_pretrain(cfg)` (config -> weighted eval-mode net) and
+`utils/diffusion.py:DiffusionSampler` + `utils/scheduler.py:Scheduler`
+(first-order Euler on the reverse SDE / PF-ODE; each config carries its
+sampler preset).
+
+| config | domain | wrapper + backbone | res x ch | trained-space normalization |
+|---|---|---|---|---|
+| `ffhq256` | FFHQ faces | VPPrecond + ADM | 256x3 | **[-1, 1]** (DDPM convention; repo images are [0, 1]) |
+| `navier_stokes` | NS vorticity | EDMPrecond + DhariwalUNet | 128x1 | std 5.0 |
+| `fwi` | seismic velocity | EDMPrecond + DhariwalUNet | 128x1 | mean 3000, std 500 |
+| `inv_scatter` | permittivity | EDMPrecond + DhariwalUNet | 128x1 | mean 0.5, std 0.25 |
+| `blackhole` | EHT imaging | VPPrecond + SongUNet | 64x1 | — |
+| `microscopy` | fluorescence | MicroscopyEDMPrecond | 512x1 | sigma_data 0.4 |
+| `mri_knee` / `mri_brain` | fastMRI MVUE | EDMPrecond + DhariwalUNet | 320x2 (complex) | — |
+
+```bash
+python scripts/test_diffusion.py --steps 8   # load every prior + short CPU sample
+```
+The smoke test checks load + finite sampling only; real samples need the
+per-config `sampler.num_steps` (`--steps 200` EDM / `--steps 1000` VP —
+verified on CPU: ~7 min blackhole, ~30 min microscopy, ~25 min MRI,
+~100 min ffhq256; previews in `exps/pretrain_smoke/`). Each prior samples
+in its own trained space — conditional solvers (next phase) must convert at
+the boundary ([0,1] <-> [-1,1] for `ffhq256`, mean/std for the science
+domains).
+
+## Layout
+
+```
+main.py                 hydra entry point        configs/config.yaml
+models/                 diffusion-prior architectures + load_pretrain
+operators/              forward ops (DAPS++ port, [0,1] range) + noise models
+functionals/            data_fidelity.py (GaussianLS/PoissonNLL), regularizers.py
+algo/                   base.py + one file per design (variants are settings)
+utils/                  linops, wavelet, diffusion sampler + scheduler, helpers
+configs/problem/        operator + noise + fidelity + data per task
+configs/pretrain/       diffusion prior arch + ckpt + sampler preset
+configs/algorithm/      solver + hyperparameters + regularizer choice
+scripts/                test_adjoints.py, test_diffusion.py, run_all.sh
+exps/                   results
+```
+
+Adding a solver: subclass `algo.base.Solver`, implement `solve(y)`, declare
+compat flags and its `design = (group, method, A, B)` slot, add
+`configs/algorithm/<name>.yaml`; if it is a variant of an existing design,
+add a setting to that file instead of a new one. Adding an operator:
+subclass `Operator`/`LinearOperator` with `@register_operator`, add a problem
+config. A future diffusion sampler is just another `Solver` whose
+`solve` uses a prior network.

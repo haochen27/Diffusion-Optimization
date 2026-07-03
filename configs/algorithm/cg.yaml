@@ -1,0 +1,10 @@
+name: cg
+method:
+  _target_: algo.cg.CG
+  num_iters: 100
+  tol: 1e-6
+  lam: 50.0
+  constraint: box
+  regularizer:
+    _target_: functionals.Tikhonov
+    mode: gradient

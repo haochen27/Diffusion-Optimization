@@ -1,0 +1,20 @@
+defaults:
+  - _self_
+  - problem: gaussian_blur
+  - algorithm: gd
+  - override hydra/job_logging: none
+  - override hydra/hydra_logging: none
+
+seed: 0
+exp_name: default
+device: cpu
+inference: true
+save_history: true
+exp_root: exps
+
+hydra:
+  run:
+    dir: .
+  output_subdir: null
+  job:
+    chdir: false

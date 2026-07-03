@@ -1,0 +1,39 @@
+"""Measurement noise models: y = H(x) + n (Gaussian) or y = Poisson(H(x)).
+
+Replaces DAPS++ Operator.measure / measure_poisson. All sampling takes an
+optional torch.Generator so measurements are reproducible per image.
+"""
+from abc import ABC, abstractmethod
+
+import torch
+
+
+class NoiseModel(ABC):
+    @abstractmethod
+    def sample(self, y0, generator=None):
+        """Draw a noisy measurement from clean H(x)."""
+
+
+class GaussianNoise(NoiseModel):
+    def __init__(self, sigma=0.05):
+        self.sigma = sigma
+
+    def sample(self, y0, generator=None):
+        n = torch.randn(y0.shape, generator=generator, device=y0.device, dtype=y0.dtype)
+        return y0 + self.sigma * n
+
+
+class PoissonNoise(NoiseModel):
+    """y = Poisson(scale * H(x)) / scale, in intensity units.
+
+    `scale` is photons per unit intensity (peak count for [0,1] data). The
+    output is NOT re-clamped to [0,1] — clamping would bias the likelihood.
+    """
+
+    def __init__(self, scale=100.0):
+        self.scale = scale
+
+    def sample(self, y0, generator=None):
+        rate = torch.clamp(y0, min=0.0) * self.scale
+        counts = torch.poisson(rate, generator=generator)
+        return counts / self.scale

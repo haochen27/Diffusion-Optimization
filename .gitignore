@@ -1,0 +1,13 @@
+# python
+__pycache__/
+*.pyc
+
+# experiment results (regenerable; kept on disk, not in git)
+exps/
+
+# downloaded checkpoints (bash download.sh restores)
+operators/bkse/experiments/pretrained/
+
+# hydra runtime
+outputs/
+.hydra/

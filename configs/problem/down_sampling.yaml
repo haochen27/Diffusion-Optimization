@@ -1,0 +1,19 @@
+name: down_sampling
+operator:
+  _target_: operators.DownSampling
+  resolution: 256
+  scale_factor: 4
+  device: ${device}
+noise:
+  _target_: operators.GaussianNoise
+  sigma: 0.05
+data_fidelity:
+  _target_: functionals.GaussianLS
+  sigma: ${problem.noise.sigma}
+data:
+  _target_: datasets.FFHQDataset
+  root: /groups/showard/hchen27/WACV2026/dataset/test-ffhq
+  num_images: 5
+  resolution: 256
+evaluator:
+  _target_: eval.ImageEvaluator

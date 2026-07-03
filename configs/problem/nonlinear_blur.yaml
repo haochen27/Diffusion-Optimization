@@ -1,0 +1,19 @@
+name: nonlinear_blur
+operator:
+  _target_: operators.NonlinearBlur
+  opt_yml_path: operators/bkse/options/generate_blur/default.yml
+  resolution: 256
+  device: ${device}
+noise:
+  _target_: operators.GaussianNoise
+  sigma: 0.05
+data_fidelity:
+  _target_: functionals.GaussianLS
+  sigma: ${problem.noise.sigma}
+data:
+  _target_: datasets.FFHQDataset
+  root: /groups/showard/hchen27/WACV2026/dataset/test-ffhq
+  num_images: 5
+  resolution: 256
+evaluator:
+  _target_: eval.ImageEvaluator

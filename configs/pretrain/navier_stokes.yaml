@@ -1,0 +1,23 @@
+# Navier-Stokes 2D vorticity prior (EDM, DhariwalUNet, 1ch @128).
+# Trained on vorticity fields normalized by std 5.0.
+name: navier_stokes
+ckpt: /groups/showard/hchen27/InverseBench/checkpoints/ns-5m.pt
+model:
+  _target_: models.precond.EDMPrecond
+  model_type: DhariwalUNet
+  img_resolution: 128
+  img_channels: 1
+  label_dim: 0
+  model_channels: 128
+  channel_mult: [1, 1, 1, 2, 2]
+  attn_resolutions: [16]
+  num_blocks: 1
+  dropout: 0.0
+sampler:
+  num_steps: 200
+  schedule: linear
+  timestep: poly-7
+  scaling: none
+  sigma_max: 80.0
+  sigma_min: 0.002
+  sde: false

@@ -1,0 +1,22 @@
+# fastMRI brain MVUE prior (EDM, DhariwalUNet, 2ch = complex @320).
+name: mri_brain
+ckpt: /groups/showard/hchen27/InverseBench/checkpoints/MRI-brain.pt
+model:
+  _target_: models.precond.EDMPrecond
+  model_type: DhariwalUNet
+  img_resolution: 320
+  img_channels: 2
+  label_dim: 0
+  model_channels: 128
+  channel_mult: [1, 1, 1, 2, 2]
+  attn_resolutions: [16]
+  num_blocks: 1
+  dropout: 0.0
+sampler:
+  num_steps: 200
+  schedule: linear
+  timestep: poly-7
+  scaling: none
+  sigma_max: 80.0
+  sigma_min: 0.002
+  sde: false

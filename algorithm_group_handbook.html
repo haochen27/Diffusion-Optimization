@@ -1,0 +1,1182 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Traditional Inverse Image Solver Handbook</title>
+<style>
+    :root {
+      --ink: #1f2933; --muted: #5b6673; --line: #d4dde5;
+      --soft: #f5f8f9; --accent: #2f6f73; --accent-2: #8b5e34;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink);
+      font-family: Arial, Helvetica, sans-serif; line-height: 1.45; }
+    main { width: min(1000px, 100%); margin: 0 auto; padding: 40px 54px 60px; background: #fff; }
+
+    h1 { font-size: 30px; line-height: 1.12; margin: 0 0 6px; }
+    h1.cover { font-size: 40px; }
+    h2 { font-size: 22px; margin: 26px 0 12px; padding-top: 14px;
+      border-top: 2px solid var(--line); break-after: avoid; }
+    h3 { font-size: 16px; color: var(--accent); margin: 16px 0 6px; break-after: avoid; }
+    h4 { font-size: 13.5px; color: var(--accent-2); text-transform: uppercase;
+      letter-spacing: .03em; margin: 14px 0 5px; break-after: avoid; }
+    h5 { font-size: 13px; color: var(--accent); margin: 11px 0 4px; break-after: avoid; }
+    p { margin: 6px 0 9px; }
+    a { color: var(--accent); text-decoration: none; }
+    .subtitle { color: var(--muted); font-size: 15px; max-width: 820px; }
+
+    .method { break-inside: avoid; border: 1px solid var(--line); border-radius: 9px;
+      padding: 4px 18px 12px; margin: 16px 0; background: #fbfcfd; }
+    .method > h3:first-child { margin-top: 12px; font-size: 19px; color: var(--ink); }
+    .group-head { break-before: page; }
+    .grouptag { display: inline-block; font-size: 12px; color: var(--muted);
+      background: var(--soft); border: 1px solid var(--line);
+      border-radius: 999px; padding: 3px 10px; margin: 2px 0 4px; }
+
+    pre { background: #0f1b1d; color: #e7f0ef; border-radius: 7px;
+      padding: 11px 13px; overflow-x: auto; font-size: 12px; line-height: 1.5;
+      break-inside: avoid; margin: 8px 0; }
+    pre code { font-family: "DejaVu Sans Mono", "Consolas", monospace; white-space: pre; }
+    code { font-family: "DejaVu Sans Mono", monospace; font-size: 12.5px; }
+    p code, li code { background: #eef3f3; color: #173f42; padding: 1px 4px; border-radius: 4px; }
+
+    .math { margin: 8px 0 10px; padding: 8px 11px; border-left: 4px solid var(--accent);
+      background: #f7faf9; overflow-x: auto; break-inside: avoid; }
+    .tex-math { font-family: "STIX Two Math", "STIXGeneral", "Cambria Math", "Times New Roman", serif;
+      font-size: 16px; line-height: 1.55; }
+    .tex-line { white-space: nowrap; }
+    .tex-spacer { height: 7px; }
+    .eq-label { color: #31595c; font-family: Arial, Helvetica, sans-serif;
+      font-size: 10px; font-weight: 700; margin-bottom: 4px; text-transform: uppercase; }
+
+    .plain { border-left: 4px solid var(--accent); background: #f2f8f7;
+      padding: 8px 12px; margin: 8px 0 4px; }
+    .plain b { color: var(--accent); }
+
+    table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; font-size: 12px; }
+    th, td { border: 1px solid var(--line); padding: 6px 7px; text-align: left; vertical-align: top; }
+    th { background: #eef3f3; color: #173f42; }
+
+    ul.toc { columns: 2; list-style: none; padding: 0; font-size: 13px; }
+    ul.toc li { margin: 2px 0; break-inside: avoid; }
+
+    .modular { break-before: page; }
+    .modular h1 { font-size: 26px; margin-bottom: 8px; }
+    .modular table { font-size: 11px; }
+    .modular table td:first-child, .modular table th:first-child { white-space: nowrap; }
+    .modular td { break-inside: avoid; }
+
+    @media print {
+      @page { margin: 16mm 15mm; }
+      main { width: auto; padding: 0; }
+      h1 { font-size: 26px; } h1.cover { font-size: 34px; }
+      h2 { font-size: 19px; } h3 { font-size: 14.5px; }
+      pre { font-size: 10.5px; }
+      .modular pre { font-size: 9.8px; line-height: 1.42; }
+      .math { padding: 6px 8px; }
+      .tex-math { font-size: 12.5px; line-height: 1.42; }
+      .eq-label { font-size: 8.8px; }
+    }
+    </style></head><body><main>
+<h1 class="cover">Traditional Inverse Image Solver Handbook</h1>
+<p class="subtitle">Algorithm-level instructions for solving inverse image problems <b>y = H(x) + noise</b>. Every method includes a plain-language summary and three worked examples: a linear deblur case (y = K x), a nonlinear Fourier-magnitude phase-retrieval case (y = |F x|), and a third fitting case.</p>
+<h2>Contents</h2><ul class='toc'>
+<li><b>G1. Linear-Quadratic</b></li>
+<li>&nbsp;&nbsp;Closed Form / Normal Equations</li>
+<li>&nbsp;&nbsp;SVD / Spectral Filtering</li>
+<li>&nbsp;&nbsp;Wiener / Tikhonov Filtering</li>
+<li>&nbsp;&nbsp;CG / CGLS / LSQR</li>
+<li><b>G2. Smooth Nonlinear</b></li>
+<li>&nbsp;&nbsp;Gradient Descent / Momentum</li>
+<li>&nbsp;&nbsp;BFGS / L-BFGS</li>
+<li>&nbsp;&nbsp;Newton / Trust Region</li>
+<li>&nbsp;&nbsp;Gauss-Newton / Levenberg-Marquardt</li>
+<li><b>G3. Constrained Smooth</b></li>
+<li>&nbsp;&nbsp;Projected Gradient</li>
+<li>&nbsp;&nbsp;L-BFGS-B</li>
+<li>&nbsp;&nbsp;Active-Set / SQP / Interior-Point</li>
+<li><b>G4. Nonsmooth Regularized</b></li>
+<li>&nbsp;&nbsp;ISTA</li>
+<li>&nbsp;&nbsp;FISTA</li>
+<li>&nbsp;&nbsp;Douglas-Rachford / Proximal Splitting</li>
+<li><b>G5. Operator Splitting</b></li>
+<li>&nbsp;&nbsp;ADMM</li>
+<li>&nbsp;&nbsp;Split Bregman</li>
+<li>&nbsp;&nbsp;PDHG / Chambolle-Pock</li>
+<li><b>G6. Poisson / Count Data</b></li>
+<li>&nbsp;&nbsp;EM</li>
+<li>&nbsp;&nbsp;Richardson-Lucy / OSEM</li>
+<li>&nbsp;&nbsp;Poisson MAP / KL Proximal</li>
+<li><b>G7. Robust Data Fit</b></li>
+<li>&nbsp;&nbsp;IRLS</li>
+<li>&nbsp;&nbsp;Robust ADMM</li>
+<li>&nbsp;&nbsp;MM / Majorization-Minimization</li>
+<li><b>G8. Derivative-Free / Global</b></li>
+<li>&nbsp;&nbsp;Nelder-Mead / Powell</li>
+<li>&nbsp;&nbsp;Simulated Annealing</li>
+<li>&nbsp;&nbsp;CMA-ES / Multi-Start</li>
+<li><b>G9. Posterior Sampling</b></li>
+<li>&nbsp;&nbsp;Metropolis-Hastings / Gibbs</li>
+<li>&nbsp;&nbsp;MALA / HMC</li>
+<li>&nbsp;&nbsp;SMC / Parallel Tempering / Laplace</li>
+</ul>
+<div class="modular">
+<h1>Modular View: Data Term (A) x Regularizer (B)</h1>
+<p>Every conditioned objective splits into a data term and a regularizer:</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">U(x) = D(y, H(x))  +  &#x03BB; R(x)  +  I<sub>C</sub>(x)</div><div class="tex-line">       \_________/     \___________________/</div><div class="tex-line">         (A) data          (B) regularizer</div></div>
+<p>Pick the model and it fixes WHAT A and B are. Pick the algorithm and it fixes HOW A and B are handled. The same data term A can be solved several ways (a Newton linearization, an EM update, an MCMC likelihood evaluation); the same regularizer B can be handled several ways (folded quadratic, proximal shrinkage, projection, or a sampling prior). Choose one A-technique and one B-technique and the solver is the glue between them.</p>
+<h2>(A) Ways to handle the data term</h2>
+<table><thead><tr><th>Code</th><th>Technique</th><th>How it engages D(y, H(x))</th></tr></thead><tbody><tr><td>A1</td><td>Direct linear solve</td><td>Factorize and solve the normal equations, or filter in a diagonalizing basis (SVD/FFT). Needs linear H and a quadratic data term.</td></tr><tr><td>A2</td><td>Krylov linear solve</td><td>CG / CGLS / LSQR using only H and H^T products. Linear H, quadratic data, matrix-free; also the inner engine for A4 and for the x-step of splitting (B4).</td></tr><tr><td>A3</td><td>First-order gradient step</td><td>Move along -grad D. Works for any smooth D whether H is linear or nonlinear (Wirtinger gradient for phase). Cheap per step, many steps.</td></tr><tr><td>A4</td><td>Newton-type linearization</td><td>Linearize the residual and use curvature: Newton, Gauss-Newton, Levenberg-Marquardt, trust region, quasi-Newton (BFGS). The main way to fit a nonlinear H (phase retrieval, registration).</td></tr><tr><td>A5</td><td>Multiplicative / EM update</td><td>Expectation step + nonnegative multiplicative update that maximizes a Poisson (KL) likelihood. Nonnegativity is automatic.</td></tr><tr><td>A6</td><td>Robust reweighting / surrogate</td><td>Turn a nonquadratic/robust loss into a weighted least-squares or an easy surrogate (IRLS, MM). Down-weights outliers each iteration.</td></tr><tr><td>A7</td><td>Data proximal / projection</td><td>Apply the prox of the data term or project onto a data constraint (magnitude projection for phase, residual shrinkage for robust). Used as one block inside splitting.</td></tr><tr><td>A8</td><td>Likelihood sampling</td><td>Evaluate (MH/Gibbs) or differentiate (MALA/HMC) the log-likelihood to draw posterior samples instead of a single point. Gives uncertainty.</td></tr><tr><td>A9</td><td>Black-box evaluation</td><td>Call D as an oracle with no derivatives (Nelder-Mead, Powell, simulated annealing, CMA-ES). For fitting a few forward-model parameters.</td></tr></tbody></table>
+<h2>Generic math of each data-term technique (A1-A9)</h2>
+<p>These are the defining update rules of each A-technique, written generically: <code>H</code> is any forward operator, <code>D</code> any data term, <code>r = H(x) - y</code> the residual, and <code>J = dH/dx</code> the Jacobian. The same skeleton is reused whatever the noise model. Each block links to the handbook methods that instantiate it.</p>
+<h3>A1 - Direct linear solve</h3>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">solve  (H<sup>T</sup> H + &#x03BB; L<sup>T</sup> L) x = H<sup>T</sup> y        (Cholesky / LU)</div><div class="tex-line">spectral form:  x = &#x2211;<sub>i</sub>  f<sub>i</sub> (u<sub>i</sub><sup>T</sup> y / s<sub>i</sub>) v<sub>i</sub> ,   f<sub>i</sub> in [0,1]</div></div>
+<p>Methods: <a href="G1_linear_quadratic/closed_form_normal_equations.md">Closed Form</a>, <a href="G1_linear_quadratic/svd_spectral_filtering.md">SVD / Spectral</a>, <a href="G1_linear_quadratic/wiener_tikhonov_filtering.md">Wiener / Tikhonov</a>.</p>
+<h3>A2 - Krylov linear solve</h3>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">minimize &#x2016;H x - y&#x2016;<sup>2</sup> over a Krylov space, using only H v and H<sup>T</sup> v</div><div class="tex-line">CG step:  a = (r<sup>T</sup> r)/(p<sup>T</sup> A p),  x += a p,  r -= a A p,   A = H<sup>T</sup> H</div></div>
+<p>Methods: <a href="G1_linear_quadratic/cg_cgls_lsqr.md">CG / CGLS / LSQR</a>.</p>
+<h3>A3 - First-order gradient step</h3>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">x<sub>k+1</sub> = x<sub>k</sub> - &#x03B1; &#x2207; D(x<sub>k</sub>),        &#x03B1; &#x2264; 1/L</div><div class="tex-line">momentum:  v = &#x03B2; v - &#x03B1; &#x2207; D(x<sub>k</sub>),   x<sub>k+1</sub> = x<sub>k</sub> + v</div></div>
+<p>Methods: <a href="G2_smooth_nonlinear/gradient_descent_momentum.md">Gradient Descent / Momentum</a>, <a href="G4_nonsmooth_regularized/ista.md">ISTA</a>, <a href="G4_nonsmooth_regularized/fista.md">FISTA</a>.</p>
+<h3>A4 - Newton-type linearization</h3>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">Newton:         x<sub>k+1</sub> = x<sub>k</sub> - (Hess D)<sup>-1</sup> &#x2207; D</div><div class="tex-line">Gauss-Newton:   (J<sup>T</sup> J) dx = -J<sup>T</sup> r ,     J = dH/dx ,  r = H(x) - y</div><div class="tex-line">Levenberg-Marq: (J<sup>T</sup> J + &#x03BC; I) dx = -J<sup>T</sup> r</div></div>
+<p>Methods: <a href="G2_smooth_nonlinear/newton_trust_region.md">Newton / Trust Region</a>, <a href="G2_smooth_nonlinear/gauss_newton_levenberg_marquardt.md">Gauss-Newton / LM</a>, <a href="G2_smooth_nonlinear/bfgs_l_bfgs.md">BFGS / L-BFGS</a>.</p>
+<h3>A5 - Multiplicative / EM update</h3>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">x<sub>k+1</sub> = x<sub>k</sub> .* ( H<sup>T</sup> ( y ./ (H x<sub>k</sub> + b) ) ) ./ ( H<sup>T</sup> 1 )</div><div class="tex-line">(.* and ./ are elementwise; raises the Poisson likelihood; keeps x &#x2265; 0)</div></div>
+<p>Methods: <a href="G6_poisson_count_data/em.md">EM</a>, <a href="G6_poisson_count_data/richardson_lucy_osem.md">Richardson-Lucy / OSEM</a>, <a href="G6_poisson_count_data/poisson_map_kl_proximal.md">Poisson MAP / KL Proximal</a>.</p>
+<h3>A6 - Robust reweighting / surrogate</h3>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">w<sub>i</sub> = psi(r<sub>i</sub>) / r<sub>i</sub> ,   r = H x - y ,   W = diag(w)     (psi = loss derivative)</div><div class="tex-line">solve (H<sup>T</sup> W H + &#x03BB; L<sup>T</sup> L) x = H<sup>T</sup> W y ,  then recompute W and repeat</div><div class="tex-line">(MM view: minimize a tangent upper-bound surrogate each step)</div></div>
+<p>Methods: <a href="G7_robust_data_fit/irls.md">IRLS</a>, <a href="G7_robust_data_fit/mm_majorization_minimization.md">MM / Majorization-Minimization</a>.</p>
+<h3>A7 - Data proximal / projection</h3>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">prox<sub>t D</sub>(v) = argmin<sub>u</sub>  0.5 &#x2016;u - v&#x2016;<sup>2</sup> + t D(u)</div><div class="tex-line">projection:  P<sub>S</sub>(v) = argmin<sub>u in S</sub> &#x2016;u - v&#x2016;     (e.g. magnitude set |F u| = y)</div></div>
+<p>Methods: <a href="G4_nonsmooth_regularized/douglas_rachford_proximal_splitting.md">Douglas-Rachford</a>, <a href="G5_operator_splitting/admm.md">ADMM</a>, <a href="G5_operator_splitting/pdhg_chambolle_pock.md">PDHG / Chambolle-Pock</a>.</p>
+<h3>A8 - Likelihood sampling</h3>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">target  p(x|y) &#x223C; exp(-U(x)),   U = D + &#x03BB; R</div><div class="tex-line">MH:    propose x&#x27;, accept w.p. min(1, exp(U(x) - U(x&#x27;)) * q-ratio)</div><div class="tex-line">MALA:  x&#x27; = x - (&#x03B5;<sup>2</sup>/2) &#x2207; U(x) + &#x03B5; z ,   z &#x223C; N(0, I)   (+ MH correction)</div></div>
+<p>Methods: <a href="G9_posterior_sampling/metropolis_hastings_gibbs.md">Metropolis-Hastings / Gibbs</a>, <a href="G9_posterior_sampling/mala_hmc.md">MALA / HMC</a>, <a href="G9_posterior_sampling/smc_parallel_tempering_laplace.md">SMC / Parallel Tempering</a>.</p>
+<h3>A9 - Black-box evaluation</h3>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">uses only values f(x); no gradient</div><div class="tex-line">Nelder-Mead: reflect / expand / contract a simplex by f-ranking</div><div class="tex-line">CMA-ES: sample x &#x223C; N(m, C), update (m, C) from best</div><div class="tex-line">SA: accept a worse move with probability exp(-&#x0394; / T)</div></div>
+<p>Methods: <a href="G8_derivative_free_global/nelder_mead_powell.md">Nelder-Mead / Powell</a>, <a href="G8_derivative_free_global/simulated_annealing.md">Simulated Annealing</a>, <a href="G8_derivative_free_global/cma_es_multi_start.md">CMA-ES / Multi-Start</a>.</p>
+<h2>(B) Ways to handle the regularizer / constraint</h2>
+<table><thead><tr><th>Code</th><th>Technique</th><th>How it engages R(x) / C</th></tr></thead><tbody><tr><td>B0</td><td>None / early-stopping</td><td>No explicit R; stop the iteration early so noise is not yet amplified (semi-convergence of CG, Richardson-Lucy).</td></tr><tr><td>B1</td><td>Quadratic, folded into the solve</td><td>Tikhonov / smoothness lambda||L x||^2. Just adds lambda L^T L to the linear/Newton system or lambda L^T L x to the gradient.</td></tr><tr><td>B2</td><td>Proximal shrinkage</td><td>L1, wavelet sparsity, or TV handled by its proximal map / soft-threshold (ISTA, FISTA, Douglas-Rachford).</td></tr><tr><td>B3</td><td>Constraint projection / indicator</td><td>Nonnegativity, box [0,1], simplex, or known support enforced by projection or an active-set/barrier (projected gradient, L-BFGS-B, SQP/interior-point).</td></tr><tr><td>B4</td><td>Split / dual variable</td><td>Introduce z = D x (or a dual) so any prox-friendly R is decoupled from the data term (ADMM, split Bregman, PDHG). The universal combiner.</td></tr><tr><td>B5</td><td>Prior term while sampling</td><td>R enters as -log prior in the posterior; the sampler (A8) explores data + prior together (Gaussian, TV, or heavy-tailed priors).</td></tr></tbody></table>
+<h2>Regularizer math: R(x) and its proximal map</h2>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">Tikhonov/L2:   R(x) = 0.5 &#x2016;L x&#x2016;<sub>2</sub><sup>2</sup>         (L=&#x2207;/Laplacian)  [B1]</div><div class="tex-line">Sparsity/L1:   R(x) = &#x2016;W x&#x2016;<sub>1</sub>               (W=wavelet)         [B2]</div><div class="tex-line">Total var:     R(x) = &#x2211;<sub>i</sub> &#x2016;(&#x2207; x)_i&#x2016;_2  (isotropic TV)      [B2/B4]</div><div class="tex-line">Indicator:     I<sub>C</sub>(x) = 0 if x in C else +inf (x&#x2265;0, box, simplex)[B3]</div><div class="tex-line">prox map:  prox<sub>tR</sub>(v) = argmin<sub>u</sub> 0.5&#x2016;u-v&#x2016;<sub>2</sub><sup>2</sup> + t R(u)</div><div class="tex-line">   L1 prox (soft-threshold): soft(v,t)_i = sign(v<sub>i</sub>) max(|v<sub>i</sub>|-t, 0)</div></div>
+<p>A regularizer enters an algorithm through exactly one channel: its gradient (B1), its prox (B2), a projection (B3), a split/dual variable (B4), or a log-prior (B5).</p>
+<h2>Combination matrix (which solver realizes each A x B)</h2>
+<table><thead><tr><th>Data term \ Regularizer</th><th>None / L2  (B0-B1)</th><th>Sparse / TV  (B2, B4)</th><th>Hard constraints  (B3)</th></tr></thead><tbody><tr><td><b>Linear + Gaussian  (A1-A2)</b></td><td>Normal equations (A1), CG/CGLS/LSQR (A2), Wiener (A1) + B1</td><td>FISTA (A3+B2, wavelet); ADMM / PDHG / Split Bregman (A2 x-step + B4) for TV</td><td>Projected gradient (A3+B3), L-BFGS-B (A4+B3), active-set/IP (A4+B3)</td></tr><tr><td><b>Nonlinear smooth H  (A3-A4)</b></td><td>Gauss-Newton / LM, Newton-TR, L-BFGS (A4 + B1)</td><td>GN/LM inner step (A4) wrapped in ADMM or prox-linearized PDHG (B4)</td><td>Projected Gauss-Newton (A4+B3), SQP / interior-point (A4+B3)</td></tr><tr><td><b>Poisson / counts  (A5)</b></td><td>EM, Richardson-Lucy / OSEM (A5 + B0)</td><td>Poisson-MAP: KL data prox (A5/A7) inside ADMM (B4)</td><td>EM (A5, nonnegativity built in), flux-constrained IP (A5+B3)</td></tr><tr><td><b>Robust / outliers  (A6-A7)</b></td><td>IRLS: reweight (A6) + weighted-LS solve (A1/A2) + B1</td><td>Robust ADMM: residual shrinkage (A7) + regularizer prox (B4)</td><td>IRLS (A6) + projection (B3); robust ADMM with constraints</td></tr><tr><td><b>Want uncertainty  (A8)</b></td><td>MALA / HMC (A8 + B5) on the smooth posterior</td><td>Gibbs, SMC, parallel tempering (A8 + B5), nonsmooth/multimodal</td><td>Constrained HMC/Gibbs (A8 + B3/B5); Laplace bands around any MAP</td></tr></tbody></table>
+<h2>Group -&gt; A/B crosswalk</h2>
+<p>The handbook&#x27;s nine groups are not a third labeling scheme: each group simply fills one of the A or B slots above. Six groups are data-term (A) engines, two are regularizer (B) engines, and one (Operator Splitting) is the combiner that pairs any A with any B.</p>
+<table><thead><tr><th>Group</th><th>Slot it fills</th><th>Data-term technique (A)</th><th>Regularizer technique (B)</th></tr></thead><tbody><tr><td>G1 Linear-Quadratic</td><td>Data-term engine (A)</td><td>A1 direct solve, A2 Krylov</td><td>B1 quadratic</td></tr><tr><td>G2 Smooth Nonlinear</td><td>Data-term engine (A)</td><td>A3 gradient, A4 Newton-type</td><td>B1 quadratic</td></tr><tr><td>G3 Constrained Smooth</td><td>Regularizer engine (B)</td><td>A3/A4 smooth data step</td><td>B3 projection / indicator</td></tr><tr><td>G4 Nonsmooth Regularized</td><td>Regularizer engine + combiner (B)</td><td>A3 gradient / A7 data prox</td><td>B2 proximal shrinkage</td></tr><tr><td>G5 Operator Splitting</td><td>Combiner (pairs any A with any B)</td><td>A1/A2/A7 x-step</td><td>B4 split / dual</td></tr><tr><td>G6 Poisson / Count Data</td><td>Data-term engine (A)</td><td>A5 EM / multiplicative</td><td>B0 early-stop; B2/B4 via MAP</td></tr><tr><td>G7 Robust Data Fit</td><td>Data-term engine (A)</td><td>A6 reweighting, A7 data prox</td><td>B1 / B4</td></tr><tr><td>G8 Derivative-Free / Global</td><td>Parameter search (A oracle, outer)</td><td>A9 black-box</td><td>handled by the inner solver</td></tr><tr><td>G9 Posterior Sampling</td><td>Data-term engine (A, posterior)</td><td>A8 sampling</td><td>B5 prior</td></tr></tbody></table>
+<h2>How to read it</h2>
+<p>Recipe example. Problem = low-photon deblur with edge preservation and nonnegativity, i.e. A = Poisson data (A5/A7), B = TV (B4) plus x &gt;= 0 (B3). Read the matrix at row &#x27;Poisson / counts&#x27; x column &#x27;Sparse / TV&#x27;: the realizing solver is Poisson-MAP: a KL data prox (A5/A7) sitting in ADMM&#x27;s x-step, while ADMM&#x27;s z-split (B4) carries both the TV prox (B2) and the nonnegativity projection (B3). Swap the data term to Gaussian and the same ADMM skeleton keeps the split but replaces the KL x-step with an FFT least-squares solve (A1/A2).</p>
+<p>Each method&#x27;s own page lists its (A) and (B) role and what is swappable, under the *Component Roles* heading.</p>
+</div>
+<div class="modular designkeys">
+<h1>Algorithm Design Keys</h1>
+<p>The single defining idea of each method, read through the A (data term) / B (regularizer) lens. Same taxonomy as the Modular View, now one row per algorithm so the designs sit side by side.</p>
+<table><thead><tr><th>Group</th><th>Method</th><th>A - data term</th><th>B - regularizer</th><th>Design key (the defining trick)</th></tr></thead><tbody><tr><td>G1</td><td>Closed Form / Normal Equations</td><td>A1 direct solve</td><td>B1 quadratic</td><td>Form and factor (H^T H + lambda L^T L) once, solve exactly. The baseline.</td></tr><tr><td>G1</td><td>SVD / Spectral Filtering</td><td>A1 spectral</td><td>B1 quadratic</td><td>Diagonalize H, then damp each mode by sigma^2/(sigma^2+lambda) to tame the unstable ones.</td></tr><tr><td>G1</td><td>Wiener / Tikhonov Filtering</td><td>A1 spectral</td><td>B1 quadratic</td><td>A single FFT-domain filter weighted by the signal-to-noise ratio.</td></tr><tr><td>G1</td><td>CG / CGLS / LSQR</td><td>A2 Krylov</td><td>B1 / B0 early-stop</td><td>Solve the normal equations with only H and H^T products; stop early to regularize.</td></tr><tr><td>G2</td><td>Gradient Descent / Momentum</td><td>A3 gradient</td><td>B1 quadratic</td><td>Step along -grad; momentum accelerates consistent directions.</td></tr><tr><td>G2</td><td>BFGS / L-BFGS</td><td>A4 quasi-Newton</td><td>B1 quadratic</td><td>Approximate curvature from gradient differences: near-Newton without a Hessian.</td></tr><tr><td>G2</td><td>Newton / Trust Region</td><td>A4 Newton</td><td>B1 quadratic</td><td>Use the true Hessian inside a trusted radius; shrink it after a bad step.</td></tr><tr><td>G2</td><td>Gauss-Newton / Levenberg-Marquardt</td><td>A4 linearization</td><td>B1 quadratic</td><td>Approximate the Hessian by J^T J and damp (mu) to fit a nonlinear H. The phase-retrieval workhorse.</td></tr><tr><td>G3</td><td>Projected Gradient</td><td>A3 gradient</td><td>B3 projection</td><td>Gradient step, then project back onto the feasible set.</td></tr><tr><td>G3</td><td>L-BFGS-B</td><td>A4 quasi-Newton</td><td>B3 bounds</td><td>Quasi-Newton with per-variable bound handling via a Cauchy point.</td></tr><tr><td>G3</td><td>Active-Set / SQP / Interior-Point</td><td>A4 Newton / SQP</td><td>B3 general constraints</td><td>Solve KKT systems; toggle constraints (active-set) or stay interior via a barrier.</td></tr><tr><td>G4</td><td>ISTA</td><td>A3 gradient</td><td>B2 prox</td><td>Gradient step on the data term + proximal (soft-threshold) step on the regularizer.</td></tr><tr><td>G4</td><td>FISTA</td><td>A3 gradient</td><td>B2 prox</td><td>ISTA plus Nesterov momentum for O(1/k^2) convergence.</td></tr><tr><td>G4</td><td>Douglas-Rachford / Proximal Splitting</td><td>A7 data prox</td><td>B2 / B3 prox</td><td>Iterate reflections of two proximal maps; neither term needs to be smooth.</td></tr><tr><td>G5</td><td>ADMM</td><td>A1/A2/A7 x-step</td><td>B4 split</td><td>Split z = D x; alternate an x-solve, a z-prox, and a dual update. The universal combiner.</td></tr><tr><td>G5</td><td>Split Bregman</td><td>A1/A2 solve</td><td>B4 split</td><td>Bregman-variable form of ADMM for L1/TV: alternate a linear solve and shrinkage.</td></tr><tr><td>G5</td><td>PDHG / Chambolle-Pock</td><td>A3/A7 prox</td><td>B4 dual</td><td>Primal-dual proxes with extrapolation; needs only K, K^T, no linear solve.</td></tr><tr><td>G6</td><td>EM</td><td>A5 EM</td><td>B0 / B1</td><td>Multiplicative update maximizing the Poisson likelihood; nonnegativity for free.</td></tr><tr><td>G6</td><td>Richardson-Lucy / OSEM</td><td>A5 EM</td><td>B0 early-stop</td><td>EM specialized to deconvolution; OSEM cycles data subsets to speed it up.</td></tr><tr><td>G6</td><td>Poisson MAP / KL Proximal</td><td>A5/A7 KL prox</td><td>B2 / B4 split</td><td>Drop the closed-form KL data prox into a splitting scheme to add TV/sparsity.</td></tr><tr><td>G7</td><td>IRLS</td><td>A6 reweight</td><td>B1 (inner solve)</td><td>Turn a robust loss into repeated weighted least-squares; reweight by residual size.</td></tr><tr><td>G7</td><td>Robust ADMM</td><td>A6/A7 shrinkage</td><td>B4 split</td><td>ADMM whose data split is a robust shrinkage that isolates outliers.</td></tr><tr><td>G7</td><td>MM / Majorization-Minimization</td><td>A6 surrogate</td><td>via subproblem</td><td>Minimize an easy upper-bound surrogate each step; guarantees descent. IRLS and EM are special cases.</td></tr><tr><td>G8</td><td>Nelder-Mead / Powell</td><td>A9 black-box</td><td>outer loop</td><td>Derivative-free local search over a few forward-model parameters.</td></tr><tr><td>G8</td><td>Simulated Annealing</td><td>A9 black-box</td><td>B5-like penalty</td><td>Accept uphill moves with probability e^{-Delta/T}, cooling T to settle globally.</td></tr><tr><td>G8</td><td>CMA-ES / Multi-Start</td><td>A9 black-box</td><td>outer loop</td><td>Adapt a Gaussian sampling covariance toward good regions; restart for multimodality.</td></tr><tr><td>G9</td><td>Metropolis-Hastings / Gibbs</td><td>A8 sampling</td><td>B5 prior</td><td>Sample the posterior by accept/reject (MH) or block conditionals (Gibbs).</td></tr><tr><td>G9</td><td>MALA / HMC</td><td>A8 gradient sampling</td><td>B5 prior</td><td>Use the log-posterior gradient (Langevin/Hamiltonian) for long, low-correlation moves.</td></tr><tr><td>G9</td><td>SMC / Parallel Tempering / Laplace</td><td>A8 tempered sampling</td><td>B5 prior</td><td>Cross posterior modes with a temperature ladder; Laplace gives quick Gaussian bands.</td></tr></tbody></table>
+</div>
+<h2 class="group-head" id="G1">G1. Linear-Quadratic</h2>
+<p class="subtitle"><b>Problem property:</b> linear H, Gaussian noise, quadratic regularization</p>
+<p class="subtitle"><b>Fills:</b> Data-term engine (A) &mdash; data term via A1 direct solve, A2 Krylov; regularizer via B1 quadratic.</p>
+<div class="method">
+<h3>Closed Form / Normal Equations</h3>
+<span class="grouptag">G1. Linear-Quadratic</span>
+<h4>In Plain Terms</h4>
+<p>Solve the regularized least-squares system directly with linear algebra: one factorization, one solve, no iteration.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<p>Setup: 32x32 patch (n=1024), K stored as a 1024x1024 Gaussian-blur matrix, L = discrete Laplacian, lambda = 1e-2, sigma = 0.01.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">A = K<sup>T</sup> K + &#x03BB; L<sup>T</sup> L        # 1024x1024 SPD</div><div class="tex-line">b = K<sup>T</sup> y</div><div class="tex-line">A = R<sup>T</sup> R                       # Cholesky factor</div><div class="tex-line">solve R<sup>T</sup> z = b,  then  R x = z # one back/forward solve</div><div class="tex-line">check  &#x2016;K x - y&#x2016; &#x223C; &#x03C3;*sqrt(n)  and  cond(A)</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>|F x| is nonlinear, so there is no single normal-equation system. The closed-form solve is the trusted *inner* step of Gauss-Newton: linearize r(x) = |F x| - y at x_k.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">J<sub>k</sub> = Re( diag(exp(-i*phi<sub>k</sub>)) F ),  phi<sub>k</sub> = angle(F x<sub>k</sub>)</div><div class="tex-line">(J<sub>k</sub><sup>T</sup> J<sub>k</sub> + &#x03BB; I) dx = -J<sub>k</sub><sup>T</sup> r(x<sub>k</sub>)   # same Cholesky routine</div><div class="tex-line">x<sub>k+1</sub> = x<sub>k</sub> + dx</div></div>
+<h5>Example C - Masked deblur / inpainting (still linear)</h5>
+<p>Keep only observed pixels via a 0/1 diagonal mask M (e.g. 60% kept).</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">A = (M K)^T (M K) + &#x03BB; L<sup>T</sup> L,   b = (M K)^T y</div><div class="tex-line">solve A x = b   with the same direct solver</div></div>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A1 - solves the data fit exactly via (H^T H) using a direct factorization. Requires linear H and a quadratic data term.</p>
+<p><b>(B) Regularizer / constraint:</b> B1 - only a quadratic regularizer folds in cleanly (add lambda L^T L to the system).</p>
+<p><b>Mix &amp; match:</b> Locked to linear-Gaussian A and quadratic B. To carry a nonquadratic B, reuse this exact solve as the inner step of IRLS (A6) or the x-update of ADMM (B4).</p>
+<h4>Use This When</h4>
+<p>Use for small or medium linear Gaussian problems when H and regularization matrices can be stored explicitly.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> 0.5 &#x2016;Hx - y&#x2016;<sub>2</sub><sup>2</sup> + 0.5 &#x03BB; &#x2016;Lx&#x2016;<sub>2</sub><sup>2</sup></div><div class="tex-spacer"></div><div class="tex-line">(H<sup>T</sup> H + &#x03BB; L<sup>T</sup> L) x = H<sup>T</sup> y</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Build the normal-equation system, add a small stabilizing regularization if needed, solve with a direct linear solver, then check residual and conditioning.</p>
+<h4>Image Problem To Test</h4>
+<p>Small blurred image patch, Gaussian noise, L2 smoothing regularizer.</p>
+<h4>What To Track</h4>
+<p>Data residual, regularization energy, condition number estimate, solve time.</p>
+<h4>Good Sign</h4>
+<p>The reconstruction is stable and repeatable, and the residual decreases without iteration tuning.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid for large images or ill-conditioned operators where forming H^T H is expensive or unstable.</p>
+<h4>Practical Notes</h4>
+<p>This is the clean baseline. Use it to validate forward and adjoint operators before testing harder solvers.</p>
+</div>
+<div class="method">
+<h3>SVD / Spectral Filtering</h3>
+<span class="grouptag">G1. Linear-Quadratic</span>
+<h4>In Plain Terms</h4>
+<p>Diagonalize the operator, damp the unstable small-singular-value modes, then invert mode by mode.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<p>Periodic Gaussian blur is diagonalized by the 2D FFT, so the SVD is free: singular values are |k_hat|.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">k<sub>hat</sub> = FFT2(kernel),   y<sub>hat</sub> = FFT2(y)</div><div class="tex-line">filter f<sub>i</sub> = |k<sub>hat</sub>_i|<sup>2</sup> / (|k<sub>hat</sub>_i|<sup>2</sup> + &#x03BB;)     # Tikhonov filter factor</div><div class="tex-line">x = IFFT2( conj(k<sub>hat</sub>) * y<sub>hat</sub> / (|k<sub>hat</sub>|<sup>2</sup> + &#x03BB;) )</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>|F x| has no fixed singular basis (the phase is unknown), so plain spectral filtering does not apply directly. Instead apply *truncated SVD* to each Gauss-Newton linear system J_k dx = -r: drop singular values of J_k below tau = 1e-3 * sigma_max to stabilize the nonconvex step.</p>
+<h5>Example C - Ill-posedness diagnostic on motion blur</h5>
+<p>Take a small 1D motion-blur (Toeplitz) operator, compute its SVD, and plot the singular-value decay and the discrete Picard condition |u_i^T y| vs sigma_i to *see* why deconvolution amplifies noise.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A1 - inverts the data term mode-by-mode in the operator&#x27;s own (SVD/FFT) basis. Linear, diagonalizable H only.</p>
+<p><b>(B) Regularizer / constraint:</b> B1 - the spectral filter factor IS a quadratic (Tikhonov) regularizer; truncation acts like B0.</p>
+<p><b>Mix &amp; match:</b> A and B are fused into one filter, so nothing else plugs in; use it to understand ill-posedness, then move to a splitting solver for richer B.</p>
+<h4>Use This When</h4>
+<p>Use when H has an explicit small matrix or a known diagonalization, such as convolution with periodic boundary conditions.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> 0.5 &#x2016;Hx - y&#x2016;<sub>2</sub><sup>2</sup> + 0.5 &#x03BB; &#x2016;x&#x2016;<sub>2</sub><sup>2</sup></div><div class="tex-spacer"></div><div class="tex-line">x<sub>lambda</sub> = &#x2211;<sub>i</sub> (sigma<sub>i</sub> / (sigma<sub>i</sub><sup>2</sup> + &#x03BB;)) &lt;u<sub>i</sub>, y&gt; v<sub>i</sub></div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Decompose the operator, filter unstable small singular values, reconstruct, and tune lambda by validation, discrepancy principle, or L-curve.</p>
+<h4>Image Problem To Test</h4>
+<p>Gaussian deblurring with a known blur kernel and circular boundary conditions.</p>
+<h4>What To Track</h4>
+<p>Singular-value decay, filter factors, residual norm, visual ringing.</p>
+<h4>Good Sign</h4>
+<p>Noise amplification is controlled as lambda increases.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid for large nonstructured H where SVD is not feasible.</p>
+<h4>Practical Notes</h4>
+<p>This is excellent for explaining why inverse image problems are ill-posed.</p>
+</div>
+<div class="method">
+<h3>Wiener / Tikhonov Filtering</h3>
+<span class="grouptag">G1. Linear-Quadratic</span>
+<h4>In Plain Terms</h4>
+<p>A one-shot frequency-domain filter built from the known blur spectrum and a noise-to-signal ratio.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<p>128x128 deblur, sigma = 0.01. Estimate NSR = noise power / signal power ~ 1e-3.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">x = IFFT2( conj(k<sub>hat</sub>) / (|k<sub>hat</sub>|<sup>2</sup> + NSR) * y<sub>hat</sub> )</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Wiener needs a linear shift-invariant model with a known spectrum, which |F x| is not. Use it as a cheap denoiser *between* phase-retrieval iterations: apply a Wiener step to the current estimate to tame high-frequency noise before the next projection.</p>
+<h5>Example C - Widefield microscopy deconvolution</h5>
+<p>Deconvolve an out-of-focus image with a measured OTF; set NSR from the background variance, then apply the same conj(OTF)/(|OTF|^2+NSR) filter.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A1 - one-shot frequency-domain inverse of a linear shift-invariant data term.</p>
+<p><b>(B) Regularizer / constraint:</b> B1 - the noise-to-signal ratio is the L2 regularization strength.</p>
+<p><b>Mix &amp; match:</b> Fixed linear-Gaussian A + quadratic B; no nonlinear H, no nonsmooth B. Good warm start / denoiser feeding other solvers.</p>
+<h4>Use This When</h4>
+<p>Use for linear shift-invariant blur with Gaussian noise and quadratic prior assumptions.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> 0.5 &#x2016;Kx - y&#x2016;<sub>2</sub><sup>2</sup> + 0.5 &#x03BB; &#x2016;Lx&#x2016;<sub>2</sub><sup>2</sup></div><div class="tex-spacer"></div><div class="tex-line">hat{x}(omega) = conj(hat{k}(omega)) hat{y}(omega)</div><div class="tex-line">               / (|hat{k}(omega)|<sup>2</sup> + &#x03BB; |hat{l}(omega)|<sup>2</sup>)</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Move to the Fourier domain, divide by the stabilized blur spectrum, transform back, then tune lambda to balance sharpness and ringing.</p>
+<h4>Image Problem To Test</h4>
+<p>Whole-image Gaussian deblurring with known convolution kernel.</p>
+<h4>What To Track</h4>
+<p>PSNR/SSIM, residual spectrum, ringing near edges, lambda sensitivity.</p>
+<h4>Good Sign</h4>
+<p>Fast reconstruction with controlled high-frequency noise.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid when boundaries, missing pixels, or spatially varying blur break the convolution model.</p>
+<h4>Practical Notes</h4>
+<p>Good first image benchmark before inpainting or TV regularization.</p>
+</div>
+<div class="method">
+<h3>CG / CGLS / LSQR</h3>
+<span class="grouptag">G1. Linear-Quadratic</span>
+<h4>In Plain Terms</h4>
+<p>Iteratively solve the least-squares system using only forward (K) and adjoint (K^T) operator calls, never forming a matrix.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<p>512x512 deblur; apply K and K^T as FFT convolutions.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">minimize 0.5&#x2016;K x - y&#x2016;<sup>2</sup> + 0.5 &#x03BB;&#x2016;x&#x2016;<sup>2</sup>   via CGLS</div><div class="tex-line">each iter: 1 forward K, 1 adjoint K<sup>T</sup></div><div class="tex-line">stop when &#x2016;K<sup>T</sup>(K x - y) + &#x03BB; x&#x2016; / &#x2016;K<sup>T</sup> y&#x2016; &lt; 1e-3</div><div class="tex-line">or by Morozov discrepancy &#x2016;K x - y&#x2016; &#x223C; &#x03C3;*sqrt(n)  (&#x223C;30 iters)</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Solve each Gauss-Newton system for |F x| matrix-free:</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">J<sub>k</sub><sup>T</sup> J<sub>k</sub> dx = -J<sub>k</sub><sup>T</sup> r(x<sub>k</sub>)     # J<sub>k</sub>, J<sub>k</sub><sup>T</sup> are FFT + diagonal phase</div><div class="tex-line">run 5-10 CG iters per outer step; no explicit Jacobian</div></div>
+<h5>Example C - Large masked deblur (10^6 unknowns)</h5>
+<p>For y = M K x, run LSQR on the stacked operator [M K ; sqrt(lambda) L] so both the data and regularizer are applied only through matrix-vector products.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A2 - Krylov solve of the data term using only H, H^T products.</p>
+<p><b>(B) Regularizer / constraint:</b> B1 or B0 - carry a quadratic penalty in the operator, or regularize by early stopping (semi-convergence).</p>
+<p><b>Mix &amp; match:</b> This is a reusable A-engine: it becomes the inner solver for A4 (Gauss-Newton) and the x-step for B4 (ADMM/PDHG/split Bregman).</p>
+<h4>Use This When</h4>
+<p>Use for large linear least-squares problems where H and H^T are available as operators.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> 0.5 &#x2016;Hx - y&#x2016;<sub>2</sub><sup>2</sup> + 0.5 &#x03BB; &#x2016;Lx&#x2016;<sub>2</sub><sup>2</sup></div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Implement functions for Hx and H^T r, run a Krylov solver, stop by residual, validation error, or semi-convergence, and use preconditioning if possible.</p>
+<h4>Image Problem To Test</h4>
+<p>Large deblurring/inpainting with Gaussian noise and optional L2 regularization.</p>
+<h4>What To Track</h4>
+<p>Residual norm, normal-equation residual, iteration count, semi-convergence, preconditioner effect.</p>
+<h4>Good Sign</h4>
+<p>Residual drops quickly without forming matrices.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid if the objective is strongly nonsmooth unless embedded as a subproblem inside ADMM or split Bregman.</p>
+<h4>Practical Notes</h4>
+<p>CGLS and LSQR are often better behaved than applying CG directly to H^T H.</p>
+</div>
+<h2 class="group-head" id="G2">G2. Smooth Nonlinear</h2>
+<p class="subtitle"><b>Problem property:</b> differentiable nonlinear H(x), differentiable data term and regularizer</p>
+<p class="subtitle"><b>Fills:</b> Data-term engine (A) &mdash; data term via A3 gradient, A4 Newton-type; regularizer via B1 quadratic.</p>
+<div class="method">
+<h3>Gradient Descent / Momentum</h3>
+<span class="grouptag">G2. Smooth Nonlinear</span>
+<h4>In Plain Terms</h4>
+<p>Step downhill along the negative gradient; momentum accumulates past steps to speed up consistent directions.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">f = 0.5&#x2016;K x - y&#x2016;<sup>2</sup> + 0.5 &#x03BB;&#x2016;x&#x2016;<sup>2</sup></div><div class="tex-line">&#x2207; = K<sup>T</sup>(K x - y) + &#x03BB; x</div><div class="tex-line">L = sigma<sub>max</sub>(K)<sup>2</sup> + &#x03BB; &#x223C; 1 + &#x03BB;,   &#x03B1; = 1/L</div><div class="tex-line">heavy-ball:  v &lt;- &#x03B2; v - &#x03B1; &#x2207;  (&#x03B2;=0.9);  x &lt;- x + v</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">f = 0.5|| |F x| - y ||<sup>2</sup></div><div class="tex-line">g = Re( F<sup>T</sup>( (|F x| - y) * (F x / |F x|) ) )   # Wirtinger/real gradient</div><div class="tex-line">start from a spectral initializer; use small &#x03B1; (nonconvex) + momentum</div></div>
+<h5>Example C - Saturating sensor model y = phi(K x)</h5>
+<p>With a differentiable nonlinearity phi(t)=t/(1+t):</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">&#x2207; = K<sup>T</sup>[ (phi(K x) - y) * phi&#x27;(K x) ];   same momentum loop</div></div>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A3 - steps along -grad D; works for smooth linear OR nonlinear H (Wirtinger gradient for phase).</p>
+<p><b>(B) Regularizer / constraint:</b> B1 - a smooth regularizer contributes lambda L^T L x to the gradient.</p>
+<p><b>Mix &amp; match:</b> Any smooth A + smooth B. Add a nonsmooth B (L1/TV) by switching to proximal gradient = ISTA/FISTA (B2).</p>
+<h4>Use This When</h4>
+<p>Use when U(x) is differentiable and gradients are available, especially as a simple baseline.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> U(x)</div><div class="tex-line">x<sub>k+1</sub> = x<sub>k</sub> - eta<sub>k</sub> &#x2207; U(x<sub>k</sub>)</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Compute the gradient, choose a step by line search or Lipschitz estimate, optionally add momentum, and monitor monotonicity.</p>
+<h4>Image Problem To Test</h4>
+<p>Smooth Gaussian MAP reconstruction with L2 regularization.</p>
+<h4>What To Track</h4>
+<p>Objective, gradient norm, step size, residual image.</p>
+<h4>Good Sign</h4>
+<p>Objective steadily decreases and gradient norm trends downward.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid as the final method for badly conditioned problems unless preconditioned.</p>
+<h4>Practical Notes</h4>
+<p>Useful for debugging gradients before using L-BFGS or Newton-type methods.</p>
+</div>
+<div class="method">
+<h3>BFGS / L-BFGS</h3>
+<span class="grouptag">G2. Smooth Nonlinear</span>
+<h4>In Plain Terms</h4>
+<p>Builds a curvature (inverse-Hessian) model from recent gradient changes to take near-Newton steps without forming a Hessian.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<p>L-BFGS with memory m=10 on the Tikhonov objective.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">store s<sub>k</sub> = x<sub>k+1</sub>-x<sub>k</sub>,  yv<sub>k</sub> = grad<sub>k+1</sub>-grad<sub>k</sub></div><div class="tex-line">direction = two-loop recursion on {s,yv};  Wolfe line search for step</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Run L-BFGS on 0.5|| |F x| - y ||^2 from a spectral init. Smooth the magnitude to avoid line-search failures at |F x| = 0:</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">use  sqrt(|F x|<sup>2</sup> + &#x03B5;<sup>2</sup>)  in place of |F x|,  &#x03B5; = 1e-3</div></div>
+<h5>Example C - Nonlinear image registration</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>theta</sub> 0.5&#x2016; I1(x + u(&#x03B8;)) - I2 &#x2016;<sup>2</sup></div><div class="tex-line">gradient by chain rule through the interpolation; L-BFGS over warp params &#x03B8;</div></div>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A4 - quasi-Newton: builds curvature from gradient history to fit a smooth linear or nonlinear data term.</p>
+<p><b>(B) Regularizer / constraint:</b> B1 - smooth regularizer folded into the objective/gradient.</p>
+<p><b>Mix &amp; match:</b> Smooth A + smooth B. Add bounds -&gt; L-BFGS-B (B3); nonsmooth B -&gt; smooth it or move to splitting (B4).</p>
+<h4>Use This When</h4>
+<p>Use for smooth objectives when gradients are available but Hessians are too expensive.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> U(x)</div><div class="tex-line">x<sub>k+1</sub> = x<sub>k</sub> - alpha<sub>k</sub> B<sub>k</sub><sup>-1</sup> &#x2207; U(x<sub>k</sub>)</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Provide accurate gradients, use a line search, store limited curvature pairs for L-BFGS, and restart if curvature becomes unreliable.</p>
+<h4>Image Problem To Test</h4>
+<p>Nonlinear smooth image registration or nonlinear sensor calibration reconstruction.</p>
+<h4>What To Track</h4>
+<p>Objective, gradient norm, line-search failures, curvature updates.</p>
+<h4>Good Sign</h4>
+<p>Fewer iterations than plain gradient descent with stable line-search steps.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid for nonsmooth TV/L1 objectives unless using a smoothed approximation.</p>
+<h4>Practical Notes</h4>
+<p>L-BFGS is usually the practical smooth MAP workhorse.</p>
+</div>
+<div class="method">
+<h3>Newton / Trust Region</h3>
+<span class="grouptag">G2. Smooth Nonlinear</span>
+<h4>In Plain Terms</h4>
+<p>Uses the true Hessian inside a trusted radius, solving a quadratic model each step and shrinking the region after a bad step.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">H = K<sup>T</sup> K + &#x03BB; I   (constant for this quadratic)</div><div class="tex-line">trust-region subproblem: min g<sup>T</sup> p + 0.5 p<sup>T</sup> H p  s.t. &#x2016;p&#x2016; &#x2264; &#x0394;   (Steihaug-CG)</div><div class="tex-line">&#x03C1; = actual/predicted decrease &#x223C; 1  &#x2192;  &#x0394; grows; converges in &#x223C;1 step</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">H = J<sup>T</sup> J + &#x2211;<sub>i</sub> r<sub>i</sub> * Hess(h<sub>i</sub>)   # indefinite far from the solution</div><div class="tex-line">trust region handles negative curvature safely</div><div class="tex-line">reject if &#x03C1; &lt; 0.1 and shrink &#x0394;; else expand</div></div>
+<h5>Example C - Small nonlinear parameter estimation</h5>
+<p>Estimate a few diffusion/PSF parameters with a smooth forward model; use a dogleg step and monitor the Newton decrement as the stopping test.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A4 - uses the true Hessian of D inside a trust region; best for small, strongly nonlinear data terms.</p>
+<p><b>(B) Regularizer / constraint:</b> B1 - quadratic regularizer enters the Hessian directly.</p>
+<p><b>Mix &amp; match:</b> Smooth A + smooth B. General constraints -&gt; SQP / interior-point (B3); large problems -&gt; Gauss-Newton + Krylov.</p>
+<h4>Use This When</h4>
+<p>Use for small or medium smooth problems when Hessian or Hessian-vector products are available.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> U(x)</div><div class="tex-line">Hess U(x<sub>k</sub>) p<sub>k</sub> = -&#x2207; U(x<sub>k</sub>)</div><div class="tex-line">x<sub>k+1</sub> = x<sub>k</sub> + alpha<sub>k</sub> p<sub>k</sub></div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Build or apply the Hessian, solve the Newton system, damp the step or use a trust region, and reject steps that do not reduce the model.</p>
+<h4>Image Problem To Test</h4>
+<p>Small nonlinear inverse problem with smooth physical forward model.</p>
+<h4>What To Track</h4>
+<p>Newton decrement, trust-region radius, accepted/rejected steps, Hessian conditioning.</p>
+<h4>Good Sign</h4>
+<p>Fast local convergence after a reasonable initialization.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid far from the solution without damping, and avoid for large images unless matrix-free Hessian products are available.</p>
+<h4>Practical Notes</h4>
+<p>Treat this as a local solver, not a global optimizer.</p>
+</div>
+<div class="method">
+<h3>Gauss-Newton / Levenberg-Marquardt</h3>
+<span class="grouptag">G2. Smooth Nonlinear</span>
+<h4>In Plain Terms</h4>
+<p>For sum-of-squares problems, approximates the Hessian by J^T J and damps it (mu) to interpolate between Gauss-Newton and gradient descent.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">r = K x - y,   J = K</div><div class="tex-line">LM step: (K<sup>T</sup> K + &#x03BC; I) dx = -K<sup>T</sup> r     # for linear r this is just Tikhonov</div><div class="tex-line">decrease &#x03BC; after successful steps (&#x2192; Gauss-Newton), increase after failures</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>The workhorse method for phase retrieval:</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">r(x) = |F x| - y,   phi<sub>k</sub> = angle(F x<sub>k</sub>),   J<sub>k</sub> = Re( diag(exp(-i phi<sub>k</sub>)) F )</div><div class="tex-line">solve (J<sub>k</sub><sup>T</sup> J<sub>k</sub> + &#x03BC; I) dx = -J<sub>k</sub><sup>T</sup> r   (CG, matrix-free)</div><div class="tex-line">if error decreases: accept, &#x03BC; /= 10;  else reject, &#x03BC; *= 10</div></div>
+<h5>Example C - Joint blur-width + image estimation</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">r = K(w) x - y,   J = [ dr/dx , dr/dw ]</div><div class="tex-line">LM over the small parameter block w together with x</div></div>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A4 - THE nonlinear-H data engine: linearizes r(x)=H(x)-y and damps (mu). Handles phase retrieval, registration, calibration.</p>
+<p><b>(B) Regularizer / constraint:</b> B1 - quadratic regularizer in the damped normal equations; damping mu itself acts as extra L2.</p>
+<p><b>Mix &amp; match:</b> Nonlinear A. Pair with a nonsmooth B by wrapping the GN step inside ADMM/PDHG (B4) or a prox-linearized step; the inner solve is A1/A2.</p>
+<h4>Use This When</h4>
+<p>Use for nonlinear least-squares inverse problems with residual r(x) = H(x) - y.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> 0.5 &#x2016;r(x)&#x2016;<sub>2</sub><sup>2</sup> + 0.5 &#x03BB; &#x2016;Lx&#x2016;<sub>2</sub><sup>2</sup></div><div class="tex-spacer"></div><div class="tex-line">(J<sup>T</sup> J + &#x03BC; I) delta = -J<sup>T</sup> r</div><div class="tex-line">x<sub>k+1</sub> = x<sub>k</sub> + delta</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Linearize H(x), solve the damped least-squares step, update damping based on agreement between predicted and actual decrease.</p>
+<h4>Image Problem To Test</h4>
+<p>Nonlinear blur, phase retrieval with smooth loss, or image registration with differentiable warp.</p>
+<h4>What To Track</h4>
+<p>Residual, damping parameter, step norm, predicted vs actual decrease.</p>
+<h4>Good Sign</h4>
+<p>Stable progress when the forward model is close to locally linear.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid when residuals are nonsmooth, highly nonconvex, or dominated by outliers without robust loss.</p>
+<h4>Practical Notes</h4>
+<p>LM is Gauss-Newton plus damping; it is safer when initialization is imperfect.</p>
+</div>
+<h2 class="group-head" id="G3">G3. Constrained Smooth</h2>
+<p class="subtitle"><b>Problem property:</b> smooth objective with bounds, nonnegativity, simplex, or physical feasible set</p>
+<p class="subtitle"><b>Fills:</b> Regularizer engine (B) &mdash; data term via A3/A4 smooth data step; regularizer via B3 projection / indicator.</p>
+<div class="method">
+<h3>Projected Gradient</h3>
+<span class="grouptag">G3. Constrained Smooth</span>
+<h4>In Plain Terms</h4>
+<p>Take a gradient step, then project the result back onto the feasible set (e.g. clip to [0,1]).</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<p>Box-constrained Tikhonov deblur, C = [0,1]^n.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">x &lt;- Proj_[0,1]( x - &#x03B1; ( K<sup>T</sup>(K x - y) + &#x03BB; x ) ),   &#x03B1; = 1/L</div><div class="tex-line">track # clipped pixels and the projected-gradient norm</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Nonnegativity + known support. This is the gradient form of the classic ER/HIO projections.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">x &lt;- Proj<sub>x&#x2265;0, supp</sub>( x - &#x03B1; g ),   g = Wirtinger gradient of 0.5|| |F x|-y ||<sup>2</sup></div></div>
+<h5>Example C - Simplex-constrained abundance deblur</h5>
+<p>For mixing fractions with sum(x)=1, x&gt;=0, replace the box projection by a projection onto the probability simplex after each gradient step.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A3 - smooth gradient step on D (linear or nonlinear).</p>
+<p><b>(B) Regularizer / constraint:</b> B3 - enforces a constraint by projecting after each step (nonneg, box, simplex, support).</p>
+<p><b>Mix &amp; match:</b> Any smooth A + any easy-to-project set. Replace the projection by a prox to get ISTA (B2); this is the gradient form of ER/HIO for phase.</p>
+<h4>Use This When</h4>
+<p>Use when the constraint projection is simple, such as box constraints 0 &lt;= x &lt;= 1 or nonnegativity.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x in C</sub> U(x)</div><div class="tex-line">x<sub>k+1</sub> = P<sub>C</sub>(x<sub>k</sub> - eta<sub>k</sub> &#x2207; U(x<sub>k</sub>))</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Take a gradient step, project back to C, use backtracking if the projected step increases the objective, and track feasibility.</p>
+<h4>Image Problem To Test</h4>
+<p>Deblurring/inpainting with pixel range constraint 0 &lt;= x &lt;= 1.</p>
+<h4>What To Track</h4>
+<p>Objective, projected gradient norm, number of clipped pixels, feasibility violation.</p>
+<h4>Good Sign</h4>
+<p>The reconstruction remains physically valid at every iteration.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid when projection onto C is expensive or constraints are complicated.</p>
+<h4>Practical Notes</h4>
+<p>This is the simplest constrained baseline and pairs well with smooth L2 regularization.</p>
+</div>
+<div class="method">
+<h3>L-BFGS-B</h3>
+<span class="grouptag">G3. Constrained Smooth</span>
+<h4>In Plain Terms</h4>
+<p>L-BFGS extended to per-variable bounds via a generalized Cauchy point plus a subspace line search.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min 0.5&#x2016;K x - y&#x2016;<sup>2</sup> + 0.5 &#x03BB;&#x2016;&#x2207; x&#x2016;<sup>2</sup>   s.t.  0 &#x2264; x &#x2264; 1,  m = 10</div><div class="tex-line">1) Cauchy point identifies active bounds</div><div class="tex-line">2) subspace L-BFGS step on the free variables   (&#x223C;40 iters)</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Impose 0 &lt;= x &lt;= x_max and enforce support by pinning off-support pixels as tight bounds [0,0]; optimize the magnitude objective on the remaining free variables.</p>
+<h5>Example C - Nonnegative fluorescence deblur</h5>
+<p>Only x &gt;= 0 (upper bound = +inf); L-BFGS-B is the standard off-the-shelf choice, converging in a few dozen iterations.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A4 - quasi-Newton fit of a smooth data term.</p>
+<p><b>(B) Regularizer / constraint:</b> B3 - per-variable bounds via a generalized Cauchy point (0&lt;=x&lt;=1, x&gt;=0).</p>
+<p><b>Mix &amp; match:</b> Smooth A + bound B. General equality/inequality constraints -&gt; active-set/SQP/IP; enforce support as tight bounds.</p>
+<h4>Use This When</h4>
+<p>Use for smooth objectives with simple lower/upper bounds.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>l &#x2264; x &#x2264; u</sub> U(x)</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Provide objective and gradient, set physical bounds, let the solver estimate active variables, and stop by projected gradient tolerance.</p>
+<h4>Image Problem To Test</h4>
+<p>Gaussian MAP reconstruction with 0 &lt;= x &lt;= 1 or x &gt;= 0.</p>
+<h4>What To Track</h4>
+<p>Projected gradient, active bound count, line-search status, objective.</p>
+<h4>Good Sign</h4>
+<p>Fast smooth constrained convergence without manual projection tuning.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid for nonsmooth TV/L1 objectives without smoothing.</p>
+<h4>Practical Notes</h4>
+<p>Usually stronger than plain projected gradient for smooth bounded problems.</p>
+</div>
+<div class="method">
+<h3>Active-Set / SQP / Interior-Point</h3>
+<span class="grouptag">G3. Constrained Smooth</span>
+<h4>In Plain Terms</h4>
+<p>Handles general equality/inequality constraints through KKT systems: active-set toggles constraints on/off, interior-point stays strictly feasible via a barrier.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<p>Deblur with total-flux equality and nonnegativity.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min 0.5&#x2016;K x - y&#x2016;<sup>2</sup> + &#x03BB;&#x2016;&#x2207; x&#x2016;<sup>2</sup> - t*sum log(x<sub>i</sub>)   s.t.  1^T x = c</div><div class="tex-line">solve the KKT Newton system each step; decrease barrier t &#x2192; 0</div><div class="tex-line">track KKT residual and feasibility &#x2016;1^T x - c&#x2016;</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Fit the magnitude with a support equality (x = 0 off support) and x &gt;= 0; SQP linearizes the |F x| constraints/objective at each iterate and solves a QP subproblem.</p>
+<h5>Example C - Monotonicity / edge constraints</h5>
+<p>Enforce D x &gt;= 0 (e.g. a monotone intensity profile) in a calibration reconstruction; the active set adds and drops rows of D as the solution evolves.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A4 - Newton/SQP steps; linearizes a nonlinear data term each iteration.</p>
+<p><b>(B) Regularizer / constraint:</b> B3 - general equality/inequality constraints via KKT systems (flux, monotonicity, support, nonneg).</p>
+<p><b>Mix &amp; match:</b> Smooth-or-nonlinear A + rich hard constraints B. Overkill for simple boxes (use L-BFGS-B).</p>
+<h4>Use This When</h4>
+<p>Use when constraints are important and more structured than simple clipping.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> U(x)</div><div class="tex-line">subject to c<sub>i</sub>(x) = 0, g<sub>j</sub>(x) &#x2264; 0</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Write constraints explicitly, provide gradients/Jacobians when possible, solve local quadratic or barrier subproblems, and monitor feasibility separately from objective.</p>
+<h4>Image Problem To Test</h4>
+<p>Reconstruction with total flux, calibration, monotonicity, or physical equality constraints.</p>
+<h4>What To Track</h4>
+<p>Objective, feasibility violation, KKT residual, active set changes.</p>
+<h4>Good Sign</h4>
+<p>The solution respects physical constraints rather than merely fitting data.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid for very large pixelwise imaging unless the constraints have exploitable structure.</p>
+<h4>Practical Notes</h4>
+<p>Use when constraints define the science of the problem, not just optional cleanup.</p>
+</div>
+<h2 class="group-head" id="G4">G4. Nonsmooth Regularized</h2>
+<p class="subtitle"><b>Problem property:</b> L1, TV, sparsity, and indicator regularizers</p>
+<p class="subtitle"><b>Fills:</b> Regularizer engine + combiner (B) &mdash; data term via A3 gradient / A7 data prox; regularizer via B2 proximal shrinkage.</p>
+<div class="method">
+<h3>ISTA</h3>
+<span class="grouptag">G4. Nonsmooth Regularized</span>
+<h4>In Plain Terms</h4>
+<p>Alternate a gradient step on the smooth data term with a proximal (soft-threshold) step on the nonsmooth regularizer.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<p>Wavelet-sparse deblur, W = orthonormal wavelet transform.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min 0.5&#x2016;K x - y&#x2016;<sup>2</sup> + &#x03BB;&#x2016;W x&#x2016;<sub>1</sub>,   &#x03B1; = 1/L,  L = sigma<sub>max</sub>(K)<sup>2</sup> = 1</div><div class="tex-line">z = x - &#x03B1; K<sup>T</sup>(K x - y)</div><div class="tex-line">x = W<sup>-1</sup> soft( W z, &#x03B1;*&#x03BB; )       # soft-threshold in wavelet domain</div><div class="tex-line">track objective and sparsity (# nonzero coeffs)</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">gradient step uses the Wirtinger gradient g of 0.5|| |F x| - y ||<sup>2</sup></div><div class="tex-line">then x = W<sup>-1</sup> soft( W (x - &#x03B1; g), &#x03B1;*&#x03BB; )</div></div>
+<h5>Example C - TV deblur via prox</h5>
+<p>Replace the soft-threshold by the prox of total variation (a short Chambolle inner loop) to get edge-preserving ISTA.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A3 - gradient step on the smooth data term.</p>
+<p><b>(B) Regularizer / constraint:</b> B2 - proximal / soft-threshold step for a nonsmooth regularizer (L1, wavelet, TV-prox).</p>
+<p><b>Mix &amp; match:</b> Smooth A + prox-friendly B; swap the prox freely (L1 &lt;-&gt; wavelet &lt;-&gt; TV). For a Poisson or robust data term switch the A slot to an EM update (A5) or robust reweighting (A6).</p>
+<h4>Use This When</h4>
+<p>Use for composite objectives with smooth data term D and simple proximal regularizer R.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> D(y, Hx) + &#x03BB; R(x)</div><div class="tex-line">x<sub>k+1</sub> = prox<sub>&#x03B7; &#x03BB; R</sub>(x<sub>k</sub> - &#x03B7; &#x2207; D(x<sub>k</sub>))</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Compute the gradient of D, choose eta &lt;= 1/L, apply the prox of R, and monitor both data and regularization terms.</p>
+<h4>Image Problem To Test</h4>
+<p>Sparse wavelet deblurring or L1-regularized denoising.</p>
+<h4>What To Track</h4>
+<p>Objective, data term, sparsity level, step size.</p>
+<h4>Good Sign</h4>
+<p>Simple monotone convergence and interpretable sparse structure.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid if the prox of R is not available or if convergence speed is critical.</p>
+<h4>Practical Notes</h4>
+<p>ISTA is the clearest proximal baseline.</p>
+</div>
+<div class="method">
+<h3>FISTA</h3>
+<span class="grouptag">G4. Nonsmooth Regularized</span>
+<h4>In Plain Terms</h4>
+<p>ISTA plus Nesterov momentum on the proximal iterate, giving O(1/k^2) convergence.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<p>Same wavelet-sparse deblur as ISTA, with extrapolation.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">t<sub>k+1</sub> = (1 + sqrt(1 + 4 t<sub>k</sub><sup>2</sup>)) / 2</div><div class="tex-line">z = x<sub>k</sub> + ((t<sub>k</sub> - 1)/t<sub>k+1</sub>) (x<sub>k</sub> - x<sub>k-1</sub>)   # momentum</div><div class="tex-line">x<sub>k+1</sub> = prox<sub>&#x03B1; &#x03BB; &#x2016;W.&#x2016;<sub>1</sub></sub>( z - &#x03B1; K<sup>T</sup>(K z - y) )</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Run FISTA on the magnitude objective + sparsity. Momentum helps but the problem is nonconvex, so use adaptive restart (reset t_k=1 whenever the objective increases).</p>
+<h5>Example C - Compressed-sensing MRI</h5>
+<p>Partial-Fourier sampling K = M F with an L1 wavelet prior; FISTA is the standard reconstruction solver.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A3 - gradient step on the smooth data term, with Nesterov momentum.</p>
+<p><b>(B) Regularizer / constraint:</b> B2 - proximal shrinkage of the nonsmooth regularizer.</p>
+<p><b>Mix &amp; match:</b> Same slots as ISTA, faster; use adaptive restart when nonconvex (e.g. phase A).</p>
+<h4>Use This When</h4>
+<p>Use for the same problems as ISTA when faster first-order convergence is desired.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> D(y, Hx) + &#x03BB; R(x)</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Run proximal gradient with Nesterov acceleration, restart momentum if the objective oscillates, and compare against ISTA.</p>
+<h4>Image Problem To Test</h4>
+<p>Wavelet-sparse deblurring/inpainting under Gaussian noise.</p>
+<h4>What To Track</h4>
+<p>Objective, restart count, data term, regularization term.</p>
+<h4>Good Sign</h4>
+<p>Reaches useful objective values faster than ISTA.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid uncontrolled acceleration when monotonicity is required.</p>
+<h4>Practical Notes</h4>
+<p>Use monotone FISTA or adaptive restart for cleaner tracking.</p>
+</div>
+<div class="method">
+<h3>Douglas-Rachford / Proximal Splitting</h3>
+<span class="grouptag">G4. Nonsmooth Regularized</span>
+<h4>In Plain Terms</h4>
+<p>Split the objective into two prox-friendly pieces and iterate reflections of their proximal maps -- ideal when neither piece is smooth.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">f = indicator{ &#x2016;K x - y&#x2016; &#x2264; &#x03B5; },   g = &#x03BB;&#x2016;W x&#x2016;<sub>1</sub></div><div class="tex-line">x = prox<sub>f</sub>(z)                       # projection onto the data ball</div><div class="tex-line">z = z + prox<sub>g</sub>(2x - z) - x          # soft-threshold reflection</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>DR reflections generalize the classic hybrid input-output (HIO) method and resist stagnation.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">f = magnitude projection onto { |F x| = y }</div><div class="tex-line">g = indicator{ x &#x2265; 0 and supp(x) known }</div><div class="tex-line">iterate the two reflections (relaxed HIO)</div></div>
+<h5>Example C - Nonnegativity + TV reconstruction</h5>
+<p>Split into prox_TV and projection onto {x &gt;= 0}; DR couples the two hard, nonsmooth constraints.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A7 - engages the data term through its prox or a data projection (e.g. magnitude set for phase).</p>
+<p><b>(B) Regularizer / constraint:</b> B2 / B3 - the second prox handles a nonsmooth regularizer or a hard constraint.</p>
+<p><b>Mix &amp; match:</b> Two nonsmooth pieces, each via its own prox -&gt; realizes hard-A + hard-B (relaxed HIO is a special case).</p>
+<h4>Use This When</h4>
+<p>Use when the objective is the sum of two nonsmooth terms with available proximal operators.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> f(x) + g(x)</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Alternate reflected proximal steps for f and g, tune relaxation, and stop by fixed-point residual.</p>
+<h4>Image Problem To Test</h4>
+<p>Image reconstruction with hard constraints plus nonsmooth regularization.</p>
+<h4>What To Track</h4>
+<p>Fixed-point residual, objective, feasibility, prox consistency.</p>
+<h4>Good Sign</h4>
+<p>Handles nonsmooth pieces without merging them into one difficult subproblem.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid when neither prox is cheap.</p>
+<h4>Practical Notes</h4>
+<p>Closely related to ADMM in many variable-splitting forms.</p>
+</div>
+<h2 class="group-head" id="G5">G5. Operator Splitting</h2>
+<p class="subtitle"><b>Problem property:</b> data term and regularizer are easier in separated variables or saddle-point form</p>
+<p class="subtitle"><b>Fills:</b> Combiner (pairs any A with any B) &mdash; data term via A1/A2/A7 x-step; regularizer via B4 split / dual.</p>
+<div class="method">
+<h3>ADMM</h3>
+<span class="grouptag">G5. Operator Splitting</span>
+<h4>In Plain Terms</h4>
+<p>Introduce a splitting variable z = D x, alternately minimize over x and z, and update a dual variable to enforce the coupling.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<p>TV deblur; D = discrete gradient. Both K and D are circulant, so the x-step is one FFT solve.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min 0.5&#x2016;K x - y&#x2016;<sup>2</sup> + &#x03BB;&#x2016;z&#x2016;<sub>1</sub>   s.t.  D x = z</div><div class="tex-line">x: (K<sup>T</sup> K + &#x03C1; D<sup>T</sup> D) x = K<sup>T</sup> y + &#x03C1; D<sup>T</sup>(z - u)     # FFT solve</div><div class="tex-line">z: z = soft( D x + u, &#x03BB;/&#x03C1; )</div><div class="tex-line">u: u = u + D x - z</div><div class="tex-line">track primal/dual residuals; adapt &#x03C1;</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">split v = F x with magnitude constraint |v| = y</div><div class="tex-line">v: v = y * (F x + u)/|F x + u|          # magnitude projection</div><div class="tex-line">x: linear (FFT) solve;   u: dual update</div></div>
+<h5>Example C - Poisson TV deblur</h5>
+<p>Keep the TV split but replace the x-step by the closed-form KL (Poisson) proximal update per pixel.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A1 / A2 / A7 - the x-step can be a linear solve (Gaussian), a KL prox (Poisson), a magnitude projection (phase), or a robust shrinkage.</p>
+<p><b>(B) Regularizer / constraint:</b> B4 - the z-step applies the prox of ANY prox-friendly regularizer (TV, L1, plus constraints).</p>
+<p><b>Mix &amp; match:</b> The universal combiner: pick a data-term prox for A and a regularizer prox for B and ADMM glues them via the dual update.</p>
+<h4>Use This When</h4>
+<p>Use when splitting makes hard composite objectives into easier subproblems.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> D(y, Hx) + &#x03BB; R(z)</div><div class="tex-line">subject to z = Bx</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Introduce split variables, alternate x-update, z-prox update, and dual update; tune rho to balance primal and dual residuals.</p>
+<h4>Image Problem To Test</h4>
+<p>TV-regularized deblurring/inpainting with box or nonnegativity constraints.</p>
+<h4>What To Track</h4>
+<p>Objective, primal residual, dual residual, rho, constraint violation.</p>
+<h4>Good Sign</h4>
+<p>Stable decomposition of data fit, regularizer, and constraints.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid if subproblems are still as hard as the original problem.</p>
+<h4>Practical Notes</h4>
+<p>Excellent for making image objectives modular.</p>
+</div>
+<div class="method">
+<h3>Split Bregman</h3>
+<span class="grouptag">G5. Operator Splitting</span>
+<h4>In Plain Terms</h4>
+<p>Algebraically equivalent to ADMM for L1/TV: add Bregman variables and alternate shrinkage with a linear solve.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">d = D x (Bregman var b).  Alternate:</div><div class="tex-line">x: (K<sup>T</sup> K + &#x03BC; D<sup>T</sup> D) x = K<sup>T</sup> y + &#x03BC; D<sup>T</sup>(d - b)     # FFT solve</div><div class="tex-line">d: d = shrink( D x + b, &#x03BB;/&#x03BC; )</div><div class="tex-line">b: b = b + D x - d</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Put a Bregman variable on the magnitude constraint and a shrinkage step on a sparse prior; alternate with the linear solve as above.</p>
+<h5>Example C - Anisotropic TV inpainting</h5>
+<p>Use separable x- and y-gradient shrinkage (anisotropic TV) on a masked image; the linear solve fills the missing pixels.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A1 / A2 - linear (FFT) solve for the data term.</p>
+<p><b>(B) Regularizer / constraint:</b> B4 - Bregman split + shrinkage for L1/TV regularizers.</p>
+<p><b>Mix &amp; match:</b> Equivalent to ADMM for L1/TV; swap the shrinkage (isotropic/anisotropic TV, wavelet).</p>
+<h4>Use This When</h4>
+<p>Use especially for L1 and TV image restoration problems.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> 0.5 &#x2016;Hx - y&#x2016;<sub>2</sub><sup>2</sup> + &#x03BB; &#x2016;Bx&#x2016;<sub>1</sub></div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Split d = Bx, alternate a quadratic x-subproblem with shrinkage on d, then update the Bregman/dual variable.</p>
+<h4>Image Problem To Test</h4>
+<p>TV deblurring, denoising, and inpainting.</p>
+<h4>What To Track</h4>
+<p>Data residual, TV/L1 value, split residual, shrinkage behavior.</p>
+<h4>Good Sign</h4>
+<p>Edges are preserved while noise is reduced.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid if Bx has no efficient transform or linear solve.</p>
+<h4>Practical Notes</h4>
+<p>Often presented as a very practical ADMM variant for imaging.</p>
+</div>
+<div class="method">
+<h3>PDHG / Chambolle-Pock</h3>
+<span class="grouptag">G5. Operator Splitting</span>
+<h4>In Plain Terms</h4>
+<p>Primal-dual method for min f(K x) + g(x): alternate a dual ascent (prox of f*) and a primal descent (prox of g) with extrapolation, needing only K and K^T.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">K<sub>stack</sub> = [ blur ; gradient ];   choose tau*&#x03C3;*&#x2016;K<sub>stack</sub>&#x2016;<sup>2</sup> &lt; 1</div><div class="tex-line">p = prox<sub>f*</sub>( p + &#x03C3; K<sub>stack</sub> xbar )    # dual</div><div class="tex-line">x = prox<sub>g</sub>( x - tau K<sub>stack</sub><sup>T</sup> p )          # primal</div><div class="tex-line">xbar = 2x - x<sub>old</sub>                          # extrapolation</div><div class="tex-line">track the primal-dual gap</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Linearize around F x and handle the magnitude term through its prox (projection onto the sphere of radius y); a linearized-PDHG variant keeps the steps matrix-free.</p>
+<h5>Example C - CT-style tomographic reconstruction</h5>
+<p>Let K be the Radon operator (only forward/back-projection available); PDHG solves TV-regularized reconstruction without ever forming K.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A3 / A7 - primal/dual proxes; needs only K, K^T, so no linear solve required.</p>
+<p><b>(B) Regularizer / constraint:</b> B4 - handles f(Kx)+g(x) with K possibly a stacked blur+gradient or a tomography operator.</p>
+<p><b>Mix &amp; match:</b> Best combiner when the data-term linear solve is hard/unavailable; matrix-free A + prox B.</p>
+<h4>Use This When</h4>
+<p>Use for large convex imaging problems in primal-dual saddle-point form.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> f(Kx) + g(x)</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Use primal and dual proximal steps, choose step sizes satisfying tau sigma ||K||^2 &lt; 1, and monitor primal-dual gap when available.</p>
+<h4>Image Problem To Test</h4>
+<p>Large TV reconstruction, deblurring/inpainting, or tomography-like operator problems.</p>
+<h4>What To Track</h4>
+<p>Primal objective, dual objective/gap, feasibility, step-size condition.</p>
+<h4>Good Sign</h4>
+<p>Works matrix-free with only K and K^T operations.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid when the problem is nonconvex without modification.</p>
+<h4>Practical Notes</h4>
+<p>One of the cleanest solvers for TV-style inverse imaging.</p>
+</div>
+<h2 class="group-head" id="G6">G6. Poisson / Count Data</h2>
+<p class="subtitle"><b>Problem property:</b> Poisson likelihood, nonnegative intensities, photon-limited measurements</p>
+<p class="subtitle"><b>Fills:</b> Data-term engine (A) &mdash; data term via A5 EM / multiplicative; regularizer via B0 early-stop; B2/B4 via MAP.</p>
+<div class="method">
+<h3>EM</h3>
+<span class="grouptag">G6. Poisson / Count Data</span>
+<h4>In Plain Terms</h4>
+<p>Alternate an expectation over latent counts with a multiplicative update that keeps intensities nonnegative -- it maximizes the Poisson likelihood.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<p>Poisson deblur: y ~ Poisson(K x + b).</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">x &lt;- x * ( K<sup>T</sup>( y / (K x + b) ) ) / ( K<sup>T</sup> 1 )</div><div class="tex-line">track NLL and total flux</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>For intensity data y ~ Poisson(|F x|^2), EM takes the expectation over the unknown phases and applies a multiplicative magnitude update analogous to the deblur case.</p>
+<h5>Example C - PET / SPECT emission tomography</h5>
+<p>K is the system (projection) matrix; the same multiplicative EM update reconstructs the nonnegative activity map.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A5 - multiplicative EM update maximizing the Poisson (KL) likelihood; nonnegativity automatic.</p>
+<p><b>(B) Regularizer / constraint:</b> B0 / B1 - unregularized (early stop) or a smooth prior via MM.</p>
+<p><b>Mix &amp; match:</b> Poisson A. Add TV/sparse B by moving to Poisson-MAP (KL prox in ADMM, B2/B4).</p>
+<h4>Use This When</h4>
+<p>Use when the Poisson model has latent counts or multiplicative likelihood structure.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">y<sub>i</sub> &#x223C; Poisson((Hx)_i + b)</div><div class="tex-line">min<sub>x &#x2265; 0</sub> &#x2211;<sub>i</sub> [(Hx + b)_i - y<sub>i</sub> log((Hx + b)_i)]</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Alternate latent expectation and parameter update, preserve nonnegativity, and stop before noise amplification dominates.</p>
+<h4>Image Problem To Test</h4>
+<p>Photon-limited emission or microscopy reconstruction.</p>
+<h4>What To Track</h4>
+<p>Poisson negative log likelihood, nonnegativity, total flux, iteration count.</p>
+<h4>Good Sign</h4>
+<p>Likelihood improves while intensities stay physically meaningful.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid excessive iterations without regularization; EM can amplify noise.</p>
+<h4>Practical Notes</h4>
+<p>Regularized EM variants are often needed for clean images.</p>
+</div>
+<div class="method">
+<h3>Richardson-Lucy / OSEM</h3>
+<span class="grouptag">G6. Poisson / Count Data</span>
+<h4>In Plain Terms</h4>
+<p>EM specialized to deconvolution (Richardson-Lucy); OSEM accelerates it by cycling through data subsets.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">RL:  x &lt;- x * ( K<sup>T</sup>( y / (K x) ) ) / ( K<sup>T</sup> 1 )       # known PSF K</div><div class="tex-line">OSEM: split y into S=8 subsets, do one RL update per subset  (&#x223C;Sx faster)</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Use the intensity-domain Richardson-Lucy analogue for y = |F x|^2, iterating the multiplicative update on the magnitude estimate.</p>
+<h5>Example C - 3D widefield microscopy deconvolution</h5>
+<p>Deconvolve a fluorescence stack with a measured 3D PSF; OSEM subsets over z-slices speed convergence.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A5 - EM specialized to deconvolution; OSEM cycles data subsets to accelerate.</p>
+<p><b>(B) Regularizer / constraint:</b> B0 - regularize by stopping early before noise blows up.</p>
+<p><b>Mix &amp; match:</b> Poisson A + implicit B. For explicit edge preservation switch to KL-prox splitting.</p>
+<h4>Use This When</h4>
+<p>Use for positive linear blur with Poisson counts.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">x<sub>k+1</sub> = x<sub>k</sub> * H<sup>T</sup> (y / (Hx<sub>k</sub> + b)) / H<sup>T</sup> 1</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Initialize x positive, apply multiplicative updates, optionally use ordered subsets for speed, and regularize or early-stop.</p>
+<h4>Image Problem To Test</h4>
+<p>Poisson deblurring with low light and nonnegative image intensities.</p>
+<h4>What To Track</h4>
+<p>Poisson likelihood, flux, high-frequency noise, subset cycling artifacts.</p>
+<h4>Good Sign</h4>
+<p>Sharpens count images while preserving nonnegativity.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid when data are not count-like or when blur/operator has negative entries.</p>
+<h4>Practical Notes</h4>
+<p>Early stopping acts like implicit regularization.</p>
+</div>
+<div class="method">
+<h3>Poisson MAP / KL Proximal</h3>
+<span class="grouptag">G6. Poisson / Count Data</span>
+<h4>In Plain Terms</h4>
+<p>MAP estimation with a Poisson (KL) data term plus a regularizer, solved by splitting because the KL proximal map is closed-form.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min KL(y, K x) + &#x03BB; TV(x),  x &#x2265; 0</div><div class="tex-line">ADMM: KL-prox for the data term (solve a per-pixel quadratic),</div><div class="tex-line">      TV shrinkage for the regularizer, then dual update</div><div class="tex-line">track KL term, TV value, primal/dual residuals</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Use KL( y, |F x|^2 ) as the data term with a nonnegative-magnitude prox; the same splitting structure applies with a magnitude update in place of the linear solve.</p>
+<h5>Example C - Low-dose CT</h5>
+<p>Poisson counts with an edge-preserving prior; KL data term + TV, solved by the same proximal splitting.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A5 / A7 - closed-form KL (Poisson) data prox.</p>
+<p><b>(B) Regularizer / constraint:</b> B2 / B4 - TV or sparse regularizer via splitting, with nonnegativity as an extra projection.</p>
+<p><b>Mix &amp; match:</b> Poisson A + any prox-friendly B; this is EM&#x27;s A slot dropped into the ADMM combiner.</p>
+<h4>Use This When</h4>
+<p>Use when Poisson data also need explicit regularization such as TV or sparsity.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x &#x2265; 0</sub> D<sub>KL</sub>(y || Hx + b) + &#x03BB; R(x)</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Use a Poisson data proximal step, EM-like majorization, ADMM, or primal-dual splitting depending on R and constraints.</p>
+<h4>Image Problem To Test</h4>
+<p>Low-count deblurring with TV regularization.</p>
+<h4>What To Track</h4>
+<p>KL data term, regularizer, nonnegativity, primal-dual or split residuals.</p>
+<h4>Good Sign</h4>
+<p>Balances photon likelihood with edge-preserving regularity.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid using Gaussian least squares when counts are very low.</p>
+<h4>Practical Notes</h4>
+<p>This is the count-data version of the TV inverse problem benchmark.</p>
+</div>
+<h2 class="group-head" id="G7">G7. Robust Data Fit</h2>
+<p class="subtitle"><b>Problem property:</b> outliers, heavy-tailed noise, L1, Huber, and nonquadratic losses</p>
+<p class="subtitle"><b>Fills:</b> Data-term engine (A) &mdash; data term via A6 reweighting, A7 data prox; regularizer via B1 / B4.</p>
+<div class="method">
+<h3>IRLS</h3>
+<span class="grouptag">G7. Robust Data Fit</span>
+<h4>In Plain Terms</h4>
+<p>Rewrites a robust/nonquadratic penalty as iteratively re-weighted least squares: recompute weights from the current residuals, then solve a weighted least-squares problem.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<p>Robust deblur with a Huber loss on r = K x - y.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">w<sub>i</sub> = 1 if |r<sub>i</sub>| &#x2264; delta else delta/|r<sub>i</sub>|      # down-weight outliers</div><div class="tex-line">solve (K<sup>T</sup> W K + &#x03BB; L<sup>T</sup> L) x = K<sup>T</sup> W y  (CG)</div><div class="tex-line">recompute W from new residuals; repeat</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>For a robust magnitude fit || |F x| - y ||_1 (bad-pixel tolerant), set weights w_i = 1/|r_i| and solve the weighted Gauss-Newton system each outer iteration.</p>
+<h5>Example C - L_p (p=1) sparse recovery</h5>
+<p>Approximate the L1 penalty by IRLS with weights 1/|x_i|, turning it into a sequence of weighted ridge solves.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A6 - reweights residuals so a robust/nonquadratic loss becomes weighted least squares.</p>
+<p><b>(B) Regularizer / constraint:</b> B1 - the weighted-LS inner solve carries a quadratic regularizer (and can host others via its solver).</p>
+<p><b>Mix &amp; match:</b> Robust A + solver-dependent B. The inner weighted solve is exactly A1/A2, so any B those support comes along.</p>
+<h4>Use This When</h4>
+<p>Use for robust losses that can be solved through repeated weighted least-squares problems.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> &#x2211;<sub>i</sub> &#x03C1;((Hx - y)_i) + &#x03BB; R(x)</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Compute residual weights from the current residual, solve the weighted least-squares subproblem, then update weights until stable.</p>
+<h4>Image Problem To Test</h4>
+<p>Deblurring or inpainting with corrupted pixels/outliers.</p>
+<h4>What To Track</h4>
+<p>Robust objective, weighted residual, weight distribution, outlier mask.</p>
+<h4>Good Sign</h4>
+<p>Outliers receive low weight and no longer dominate the reconstruction.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid if weights become unstable near zero residuals without safeguards.</p>
+<h4>Practical Notes</h4>
+<p>Add small epsilon terms to avoid division by tiny residuals.</p>
+</div>
+<div class="method">
+<h3>Robust ADMM</h3>
+<span class="grouptag">G7. Robust Data Fit</span>
+<h4>In Plain Terms</h4>
+<p>ADMM with a robust data term (L1/Huber) whose prox is a simple shrinkage, isolating outliers in a split variable.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min &#x2016;K x - y&#x2016;<sub>1</sub> + &#x03BB; TV(x)</div><div class="tex-line">split r = K x - y and z = D x</div><div class="tex-line">r: soft-threshold  &#x2192; removes salt-and-pepper corruption</div><div class="tex-line">x: FFT linear solve;   z: TV shrinkage;   dual updates</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Robust magnitude fit with an L1 data term; ADMM splits off the residual so corrupted magnitude measurements are shrunk away.</p>
+<h5>Example C - Sparse-corruption separation (RPCA-style)</h5>
+<p>Model y = K x + S with S sparse; alternate an FFT solve for x with soft-thresholding for the corruption map S.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A6 / A7 - residual shrinkage isolates outliers (L1/Huber data term) in a split variable.</p>
+<p><b>(B) Regularizer / constraint:</b> B4 - a second split carries the regularizer prox (TV, L1).</p>
+<p><b>Mix &amp; match:</b> Robust A + prox B in one ADMM; add a sparse-corruption variable for RPCA-style separation.</p>
+<h4>Use This When</h4>
+<p>Use when robust data loss and nonsmooth image regularization both appear.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>x</sub> &#x03C1;(Hx - y) + &#x03BB; R(x)</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Split residual and regularizer variables, apply the prox of the robust loss and the prox of R separately, then update dual variables.</p>
+<h4>Image Problem To Test</h4>
+<p>TV reconstruction with salt-and-pepper corrupted measurements.</p>
+<h4>What To Track</h4>
+<p>Robust data term, TV/L1 term, primal residual, dual residual.</p>
+<h4>Good Sign</h4>
+<p>Bad pixels are suppressed while edges remain clear.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid if prox operators are not available or badly scaled.</p>
+<h4>Practical Notes</h4>
+<p>Good choice when both robustness and TV are needed.</p>
+</div>
+<div class="method">
+<h3>MM / Majorization-Minimization</h3>
+<span class="grouptag">G7. Robust Data Fit</span>
+<h4>In Plain Terms</h4>
+<p>Replace the hard objective by an easy surrogate that upper-bounds it and touches at the current point; minimize the surrogate; repeat -- this guarantees monotone descent.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">robust loss &#x03C1;(r): majorize by a quadratic q(r | r<sub>k</sub>) tangent at r<sub>k</sub></div><div class="tex-line">each step becomes a weighted least-squares solve (this generalizes IRLS)</div><div class="tex-line">verify  surrogate &#x2265; true objective  and monotone decrease</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Majorize the nonconvex || |F x| - y ||^2 by a quadratic surrogate (using a lower bound on |F x|), reducing each MM step to a linear solve.</p>
+<h5>Example C - Poisson NLL via MM = EM</h5>
+<p>Majorizing the Poisson negative log-likelihood by a separable surrogate yields the Richardson-Lucy multiplicative update -- showing EM is a special case of MM.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A6 - majorizes a hard data term by an easy surrogate (quadratic / separable) each step.</p>
+<p><b>(B) Regularizer / constraint:</b> B1-B4 via the subproblem - whatever the surrogate&#x27;s minimizer supports.</p>
+<p><b>Mix &amp; match:</b> The meta-recipe: IRLS and EM are both MM. Majorize A (and/or B) into a subproblem you can already solve.</p>
+<h4>Use This When</h4>
+<p>Use for difficult nonquadratic objectives that have easier upper-bound surrogate problems.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">U(x) &#x2264; Q(x | x<sub>k</sub>)</div><div class="tex-line">x<sub>k+1</sub> = argmin<sub>x</sub> Q(x | x<sub>k</sub>)</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Construct a surrogate that touches U at x_k and upper-bounds it, minimize the surrogate, and verify true objective decrease.</p>
+<h4>Image Problem To Test</h4>
+<p>Robust or Poisson image reconstruction with nonquadratic penalties.</p>
+<h4>What To Track</h4>
+<p>True objective, surrogate objective, monotonic decrease, subproblem accuracy.</p>
+<h4>Good Sign</h4>
+<p>The true objective decreases reliably even when direct optimization is awkward.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid loose surrogates that make progress extremely slow.</p>
+<h4>Practical Notes</h4>
+<p>EM and IRLS can both be viewed as MM-style methods.</p>
+</div>
+<h2 class="group-head" id="G8">G8. Derivative-Free / Global</h2>
+<p class="subtitle"><b>Problem property:</b> black-box, rough, nonconvex, or multimodal objectives</p>
+<p class="subtitle"><b>Fills:</b> Parameter search (A oracle, outer) &mdash; data term via A9 black-box; regularizer via handled by the inner solver.</p>
+<div class="method">
+<h3>Nelder-Mead / Powell</h3>
+<span class="grouptag">G8. Derivative-Free / Global</span>
+<h4>In Plain Terms</h4>
+<p>Derivative-free local search: Nelder-Mead reflects/expands/contracts a simplex, Powell does successive line searches along conjugate directions.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<p>Tune blur width w and lambda by minimizing held-out (validation) error; the image reconstruction runs inside the objective.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">J(w, &#x03BB;) = &#x2016;K(w) xhat(w,&#x03BB;) - y&#x2016;<sup>2</sup> on held-out pixels</div><div class="tex-line">Nelder-Mead over the 2-D vector (w, &#x03BB;);  xhat solved by CG inside</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Tune the support-box size and the HIO relaxation parameter beta by Nelder-Mead on the final phase-retrieval residual, with an inner HIO loop as the evaluator.</p>
+<h5>Example C - Rigid image registration</h5>
+<p>Optimize 3 pose parameters (tx, ty, theta) with Powell&#x27;s method, using normalized cross-correlation as the objective.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A9 - evaluates the data-fit as a black box over a few forward-model parameters (blur width, pose).</p>
+<p><b>(B) Regularizer / constraint:</b> outer loop - the inner reconstruction (some A/B solver) supplies the regularized fit.</p>
+<p><b>Mix &amp; match:</b> A9 sits OUTSIDE the A/B reconstruction: it tunes H&#x27;s parameters while an inner solver handles the image.</p>
+<h4>Use This When</h4>
+<p>Use for low-dimensional black-box objectives where gradients are unavailable.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>theta</sub> U(&#x03B8;)</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Optimize a small parameter vector, not every pixel; use restarts and compare final objective values.</p>
+<h4>Image Problem To Test</h4>
+<p>Tune blur kernel parameters, registration parameters, or calibration variables while reconstruction is handled separately.</p>
+<h4>What To Track</h4>
+<p>Best objective, evaluations, restart outcomes, parameter stability.</p>
+<h4>Good Sign</h4>
+<p>Finds useful parameters without gradients.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid direct high-dimensional pixel optimization.</p>
+<h4>Practical Notes</h4>
+<p>Best used for outer-loop parameter search.</p>
+</div>
+<div class="method">
+<h3>Simulated Annealing</h3>
+<span class="grouptag">G8. Derivative-Free / Global</span>
+<h4>In Plain Terms</h4>
+<p>Randomized global search that accepts worse moves with probability exp(-Delta/T), cooling T to settle into a low minimum.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">few-parameter or discrete image model (e.g. defect mask)</div><div class="tex-line">propose a flip/perturbation; accept by Metropolis rule exp(-&#x0394;/T)</div><div class="tex-line">geometric cooling T &lt;- 0.95 T; track best-so-far and acceptance rate</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Escape phase-retrieval stagnation by annealing over global phase-offset guesses and support perturbations, accepting occasional uphill moves to leave local minima.</p>
+<h5>Example C - Discrete PSF selection</h5>
+<p>Search a library of candidate PSFs for the one minimizing the reconstruction residual, using SA over the discrete choice.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A9 - stochastic black-box search of the objective, accepting uphill moves to escape local minima.</p>
+<p><b>(B) Regularizer / constraint:</b> B5-like - a soft prior/penalty shapes the landscape being sampled.</p>
+<p><b>Mix &amp; match:</b> Global A over discrete/parameterized models; combine with any inner reconstruction for the continuous image.</p>
+<h4>Use This When</h4>
+<p>Use when the objective is multimodal and occasional uphill moves are useful.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">accept with probability min(1, exp(-(U(x<sub>new</sub>)-U(x<sub>old</sub>))/T))</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Set an initial temperature, propose moves, cool slowly, and keep the best state found across the run.</p>
+<h4>Image Problem To Test</h4>
+<p>Small discrete or parameterized image model with many local minima.</p>
+<h4>What To Track</h4>
+<p>Best-so-far objective, temperature, acceptance rate, diversity.</p>
+<h4>Good Sign</h4>
+<p>Escapes poor local minima early and stabilizes later.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid for large continuous images unless heavily parameterized.</p>
+<h4>Practical Notes</h4>
+<p>Useful as a global search wrapper, not usually as the main pixel solver.</p>
+</div>
+<div class="method">
+<h3>CMA-ES / Multi-Start</h3>
+<span class="grouptag">G8. Derivative-Free / Global</span>
+<h4>In Plain Terms</h4>
+<p>Evolutionary search that adapts a Gaussian sampling covariance toward good regions; multi-start guards against local minima.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">estimate motion-blur (length, angle) + noise level</div><div class="tex-line">CMA-ES over the 3-D parameter vector; fitness = reconstruction residual</div><div class="tex-line">20 random restarts; keep the best population member</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Estimate global parameters (support radius, oversampling factor) whose landscape is multimodal; the CMA-ES population explores several basins before committing.</p>
+<h5>Example C - Optical aberration calibration</h5>
+<p>Calibrate 5-10 Zernike aberration coefficients before deconvolution by minimizing sharpness/residual with CMA-ES.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A9 - evolutionary black-box search adapting a Gaussian over parameters; multi-start for multimodality.</p>
+<p><b>(B) Regularizer / constraint:</b> outer loop - regularization lives in the inner reconstruction.</p>
+<p><b>Mix &amp; match:</b> A9 estimates H&#x27;s parameters (kernel, aberrations, motion) before/around an A1-A7 reconstruction.</p>
+<h4>Use This When</h4>
+<p>Use for nonconvex parameter estimation when gradients are missing or unreliable.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">min<sub>theta</sub> U(&#x03B8;), with &#x03B8; low or moderate dimensional</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Run multiple starts or an evolutionary covariance search over parameters, then refine the best candidate with a local solver if possible.</p>
+<h4>Image Problem To Test</h4>
+<p>Estimate blur kernel parameters, motion parameters, or physical model parameters before image reconstruction.</p>
+<h4>What To Track</h4>
+<p>Population best, median objective, parameter spread, restart performance.</p>
+<h4>Good Sign</h4>
+<p>Several independent runs converge to similar good parameters.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid full-resolution image variables; the dimension is too high.</p>
+<h4>Practical Notes</h4>
+<p>Often pairs well with L-BFGS or Gauss-Newton after finding a basin.</p>
+</div>
+<h2 class="group-head" id="G9">G9. Posterior Sampling</h2>
+<p class="subtitle"><b>Problem property:</b> uncertainty estimates rather than only one MAP reconstruction</p>
+<p class="subtitle"><b>Fills:</b> Data-term engine (A, posterior) &mdash; data term via A8 sampling; regularizer via B5 prior.</p>
+<div class="method">
+<h3>Metropolis-Hastings / Gibbs</h3>
+<span class="grouptag">G9. Posterior Sampling</span>
+<h4>In Plain Terms</h4>
+<p>Sample the posterior by proposing moves (Metropolis-Hastings accept/reject) or by updating one block at a time from its conditional distribution (Gibbs).</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<p>Gaussian posterior for the deblur problem.</p>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">p(x|y) &#x223C; exp( -0.5&#x2016;K x - y&#x2016;<sup>2</sup>/&#x03C3;<sup>2</sup> - 0.5 &#x03BB;&#x2016;D x&#x2016;<sup>2</sup> )</div><div class="tex-line">Gibbs: each pixel-block conditional is Gaussian &#x2192; sample directly</div><div class="tex-line">or MH with a Gaussian proposal (target acceptance &#x223C;0.234)</div><div class="tex-line">outputs: per-pixel mean and std (uncertainty map), ESS, autocorrelation</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>MH on x with support/nonnegativity priors. The magnitude posterior is multimodal, so plain MH mixes poorly -- pair it with tempering (see SMC / parallel tempering).</p>
+<h5>Example C - Hierarchical noise/hyperparameters</h5>
+<p>Sample the noise level sigma and regularization weight lambda by Gibbs alongside x, propagating hyperparameter uncertainty into the reconstruction.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A8 - evaluates the log-likelihood to accept/reject (MH) or samples pixel-block conditionals (Gibbs).</p>
+<p><b>(B) Regularizer / constraint:</b> B5 - the regularizer is the log-prior in the posterior (Gaussian, TV, heavy-tailed).</p>
+<p><b>Mix &amp; match:</b> Any likelihood A + any prior B expressible in closed form; slow in high dimension, so prefer gradient samplers.</p>
+<h4>Use This When</h4>
+<p>Use when you can evaluate the posterior density up to a constant and need samples.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">p(x | y) &#x221D; exp(-U(x))</div><div class="tex-line">x^{(i)} &#x223C; p(x | y)</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Define proposal or conditional updates, run burn-in, collect samples, and inspect mixing before trusting uncertainty summaries.</p>
+<h4>Image Problem To Test</h4>
+<p>Small image patch reconstruction where posterior uncertainty matters.</p>
+<h4>What To Track</h4>
+<p>Trace plots, acceptance rate, autocorrelation, effective sample size.</p>
+<h4>Good Sign</h4>
+<p>Chains mix and uncertainty maps are stable across runs.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid naive random-walk proposals in very high dimensions without preconditioning.</p>
+<h4>Practical Notes</h4>
+<p>Good teaching baseline for posterior reconstruction.</p>
+</div>
+<div class="method">
+<h3>MALA / HMC</h3>
+<span class="grouptag">G9. Posterior Sampling</span>
+<h4>In Plain Terms</h4>
+<p>Gradient-informed sampling: MALA uses a Langevin proposal, HMC simulates Hamiltonian dynamics for long, low-correlation moves.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">U(x) = 0.5&#x2016;K x - y&#x2016;<sup>2</sup>/&#x03C3;<sup>2</sup> + 0.5 &#x03BB;&#x2016;D x&#x2016;<sup>2</sup></div><div class="tex-line">&#x2207; U = K<sup>T</sup>(K x - y)/&#x03C3;<sup>2</sup> + &#x03BB; D<sup>T</sup> D x</div><div class="tex-line">HMC: leapfrog integrate with &#x2207; U; tune step &#x03B5; for accept &#x223C;0.65 (MALA)/0.8 (HMC)</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Smooth the magnitude ( sqrt(|F x|^2 + eps^2) ) to get a differentiable posterior, then run HMC; watch for divergent transitions where the nonconvex energy is stiff.</p>
+<h5>Example C - Log-Gaussian Poisson deblur</h5>
+<p>Reparametrize to a smooth latent field and run MALA on the resulting log-Gaussian Poisson posterior.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A8 - uses grad of the log-likelihood (Langevin/Hamiltonian) for efficient posterior moves.</p>
+<p><b>(B) Regularizer / constraint:</b> B5 - smooth log-prior enters the same gradient.</p>
+<p><b>Mix &amp; match:</b> Differentiable A + smooth B only; smooth the magnitude for phase, reparametrize for Poisson.</p>
+<h4>Use This When</h4>
+<p>Use when U(x) is differentiable and gradient-informed samples are needed.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">p(x | y) &#x221D; exp(-U(x))</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>Use gradients to propose distant but informed moves, tune step size, and monitor acceptance plus energy behavior.</p>
+<h4>Image Problem To Test</h4>
+<p>Smooth Gaussian posterior image reconstruction or differentiable regularized model.</p>
+<h4>What To Track</h4>
+<p>Acceptance rate, ESS, energy error, step size, divergent transitions if using HMC.</p>
+<h4>Good Sign</h4>
+<p>Higher ESS per evaluation than random-walk MCMC.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid nonsmooth TV/L1 posterior without smoothing or specialized samplers.</p>
+<h4>Practical Notes</h4>
+<p>HMC is sampling, not MAP optimization; compare posterior mean and MAP separately.</p>
+</div>
+<div class="method">
+<h3>SMC / Parallel Tempering / Laplace</h3>
+<span class="grouptag">G9. Posterior Sampling</span>
+<h4>In Plain Terms</h4>
+<p>For multimodal or uncertain posteriors: SMC moves particles along a tempering ladder, parallel tempering swaps chains at different temperatures, and Laplace gives a cheap Gaussian approximation at the MAP.</p>
+<h4>Worked Examples</h4>
+<h5>Example A - Linear deblur  (y = K x + noise)</h5>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">Laplace at x<sub>MAP</sub>:  Cov &#x223C; ( K<sup>T</sup> K/&#x03C3;<sup>2</sup> + &#x03BB; D<sup>T</sup> D )<sup>-1</sup></div><div class="tex-line">sample/propagate for fast uncertainty bands (no long MCMC run)</div></div>
+<h5>Example B - Fourier phase retrieval  (y = |F x|)</h5>
+<p>Use a temperature ladder to cross the many phase-retrieval modes: parallel tempering swaps between hot (smooth) and cold (sharp) versions of the magnitude likelihood; monitor swap-acceptance rates.</p>
+<h5>Example C - Blur-model selection</h5>
+<p>Compare competing blur models by estimating their marginal evidence with SMC, selecting the model with the highest evidence.</p>
+<h4>Component Roles (A data term / B regularizer)</h4>
+<p><b>(A) Data term:</b> A8 - tempered likelihood evaluations across a temperature ladder for multimodal posteriors.</p>
+<p><b>(B) Regularizer / constraint:</b> B5 - prior included at every temperature.</p>
+<p><b>Mix &amp; match:</b> Multimodal A + prior B; Laplace gives a quick Gaussian uncertainty band around any MAP produced by the A/B solvers above.</p>
+<h4>Use This When</h4>
+<p>Use for multimodal posteriors, sequential data, or local Gaussian uncertainty around MAP.</p>
+<h4>Optimization Form</h4>
+<div class="math tex-math"><div class="eq-label">math / update rule</div><div class="tex-line">Laplace: p(x | y) approx N(x<sub>MAP</sub>, Hess U(x<sub>MAP</sub>)<sup>-1</sup>)</div></div>
+<h4>Algorithm-Level Instruction</h4>
+<p>For Laplace, solve MAP first and approximate local covariance. For SMC/tempering, move through distributions from easy to target and monitor weights or swaps.</p>
+<h4>Image Problem To Test</h4>
+<p>Uncertainty around MAP reconstruction, or multimodal parameterized image inverse problem.</p>
+<h4>What To Track</h4>
+<p>ESS, weight degeneracy, swap acceptance, local covariance, uncertainty maps.</p>
+<h4>Good Sign</h4>
+<p>Uncertainty summaries are reproducible and match known ambiguities.</p>
+<h4>Avoid Or Be Careful When</h4>
+<p>Avoid Laplace when posterior is strongly non-Gaussian or multimodal.</p>
+<h4>Practical Notes</h4>
+<p>Laplace is fastest; SMC/tempering is heavier but handles harder posterior geometry.</p>
+</div>
+</main></body></html>

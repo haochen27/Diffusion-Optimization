@@ -1,0 +1,11 @@
+name: irls
+method:
+  _target_: algo.irls.IRLS
+  num_outer: 10
+  inner_iters: 30
+  delta: 2.0           # Huber threshold, in units of sigma
+  lam: 50.0
+  constraint: box
+  regularizer:
+    _target_: functionals.Tikhonov
+    mode: gradient

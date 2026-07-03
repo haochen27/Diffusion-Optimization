@@ -1,0 +1,106 @@
+"""Sanity checks: adjoint dot-tests, fidelity/regularizer gradients, proxes.
+
+Run from the repo root:  python scripts/test_adjoints.py
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import torch
+
+from functionals import GaussianLS, PoissonNLL, Tikhonov, TV, grad2d, div2d
+from operators import DownSampling, GaussianBlur, Inpainting, MotionBlur
+from utils.linops import power_iteration
+
+torch.manual_seed(0)
+FAILED = []
+
+
+def check(name, val, tol):
+    ok = val < tol
+    print(f"{'PASS' if ok else 'FAIL'}  {name}: {val:.3e} (tol {tol:.0e})")
+    if not ok:
+        FAILED.append(name)
+
+
+def dot_test(op, name):
+    x = torch.rand(2, 3, 256, 256)
+    u = torch.randn_like(op(x))
+    lhs = (op(x) * u).sum()
+    rhs = (x * op.adjoint(u)).sum()
+    rel = (lhs - rhs).abs().item() / (op(x).norm() * u.norm()).item()
+    check(f"adjoint dot-test {name}", rel, 1e-5)
+
+
+def main():
+    ops = {
+        'gaussian_blur(circular)': GaussianBlur(61, 3.0),
+        'gaussian_blur(reflect)': GaussianBlur(61, 3.0, padding_mode='reflect'),
+        'motion_blur(circular)': MotionBlur(61, 0.5, seed=0),
+        'down_sampling': DownSampling(scale_factor=4),
+        'inpainting(box)': Inpainting('box', (96, 128), seed=0),
+        'inpainting(random)': Inpainting('random', mask_prob_range=(0.5, 0.7), seed=0),
+    }
+    for name, op in ops.items():
+        dot_test(op, name)
+
+    # FFT path vs plain conv2d path for circular blur
+    import torch.nn.functional as F
+    op = ops['gaussian_blur(circular)']
+    x = torch.rand(1, 3, 256, 256)
+    w = op.kernel.view(1, 1, 61, 61).repeat(3, 1, 1, 1)
+    y_conv = F.conv2d(F.pad(x, (30,) * 4, mode='circular'), w, groups=3)
+    rel = (op(x) - y_conv).norm().item() / y_conv.norm().item()
+    check("FFT path == circular conv2d", rel, 1e-5)
+
+    # blur operator norm should be ~1 (normalized kernel, DC eigenvector)
+    L = power_iteration(op.gram, (1, 3, 256, 256), n_iter=200)
+    check("||H||^2 ~= 1 for normalized blur", abs(L - 1.0), 1e-2)
+
+    # grad2d / div2d adjointness: <grad x, p> = <x, -div p>
+    x = torch.randn(2, 3, 64, 64)
+    p = torch.randn(2, 3, 2, 64, 64)
+    rel = ((grad2d(x) * p).sum() + (x * div2d(p)).sum()).abs().item() / p.norm().item()
+    check("grad2d/div2d adjointness", rel, 1e-5)
+
+    # fidelity gradients vs autograd
+    z = torch.rand(2, 3, 32, 32) + 0.05
+    y = torch.rand_like(z)
+    for fid in (GaussianLS(0.05), PoissonNLL(100.0)):
+        z_ = z.clone().requires_grad_(True)
+        fid.value(z_, y).sum().backward()
+        rel = (fid.grad(z, y) - z_.grad).norm().item() / z_.grad.norm().item()
+        check(f"{type(fid).__name__}.grad vs autograd", rel, 1e-5)
+
+    # prox optimality: 0 = (u - z)/tau + dD/du at u = prox(z)
+    tau = 0.3
+    for fid in (GaussianLS(0.05), PoissonNLL(100.0)):
+        u = fid.prox(z, y, tau)
+        resid = ((u - z) / tau + fid.grad(u, y))
+        # ignore entries clamped at 0 (KKT allows positive residual there)
+        mask = u > 1e-7
+        rel = resid[mask].norm().item() / (fid.grad(u, y)[mask].norm().item() + 1e-9)
+        check(f"{type(fid).__name__}.prox optimality", rel, 1e-3)
+
+    # Tikhonov(gradient) prox solves (I + tau L^T L) u = x
+    reg = Tikhonov(mode='gradient')
+    x = torch.randn(1, 3, 64, 64)
+    u = reg.prox(x, 0.5)
+    rel = (u + 0.5 * reg.grad(u) - x).norm().item() / x.norm().item()
+    check("Tikhonov(gradient).prox optimality", rel, 1e-4)
+
+    # TV prox decreases the Moreau envelope vs identity
+    reg = TV()
+    x = torch.rand(1, 3, 64, 64)
+    u = reg.prox(x, 0.1)
+    env_u = reg.value(u).sum() + ((u - x) ** 2).sum() / (2 * 0.1)
+    env_x = reg.value(x).sum()
+    check("TV.prox decreases envelope", (env_u - env_x).clamp(min=0).item(), 1e-6)
+
+    print("\n" + ("ALL PASSED" if not FAILED else f"{len(FAILED)} FAILED: {FAILED}"))
+    sys.exit(1 if FAILED else 0)
+
+
+if __name__ == '__main__':
+    main()

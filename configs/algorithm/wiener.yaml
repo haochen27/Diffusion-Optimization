@@ -1,0 +1,10 @@
+name: wiener
+method:
+  _target_: algo.wiener.Wiener
+  filter: tikhonov     # tikhonov | tsvd (spectral truncation; ignores lam)
+  tsvd_tau: 0.2        # keep modes with |m| >= tau * max|m|; sharp blurs tolerate less
+  lam: 50.0
+  constraint: box
+  regularizer:
+    _target_: functionals.Tikhonov
+    mode: gradient

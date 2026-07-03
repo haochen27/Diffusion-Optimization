@@ -1,0 +1,11 @@
+name: lbfgs
+method:
+  _target_: algo.lbfgs.LBFGS
+  num_iters: 150
+  log_every: 25
+  history_size: 10
+  lam: 50.0
+  constraint: box
+  regularizer:
+    _target_: functionals.Tikhonov
+    mode: gradient

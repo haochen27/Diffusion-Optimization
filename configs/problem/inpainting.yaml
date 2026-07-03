@@ -1,0 +1,21 @@
+name: inpainting
+operator:
+  _target_: operators.Inpainting
+  mask_type: box
+  mask_len_range: [96, 128]
+  resolution: 256
+  seed: ${seed}
+  device: ${device}
+noise:
+  _target_: operators.GaussianNoise
+  sigma: 0.05
+data_fidelity:
+  _target_: functionals.GaussianLS
+  sigma: ${problem.noise.sigma}
+data:
+  _target_: datasets.FFHQDataset
+  root: /groups/showard/hchen27/WACV2026/dataset/test-ffhq
+  num_images: 5
+  resolution: 256
+evaluator:
+  _target_: eval.ImageEvaluator

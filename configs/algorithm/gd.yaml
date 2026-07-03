@@ -1,0 +1,14 @@
+name: gd
+method:
+  _target_: algo.gd.GD
+  init: default        # spectral/hio = phase-retrieval warm starts
+  num_iters: 300
+  log_every: 25
+  step_size: null        # null => 1/L (power iteration) or Armijo backtracking
+  momentum: nesterov
+  beta: 0.9
+  lam: 50.0
+  constraint: box
+  regularizer:
+    _target_: functionals.Tikhonov
+    mode: gradient

@@ -1,0 +1,21 @@
+name: gaussian_blur_poisson
+operator:
+  _target_: operators.GaussianBlur
+  kernel_size: 61
+  intensity: 3.0
+  resolution: 256
+  padding_mode: circular
+  device: ${device}
+noise:
+  _target_: operators.PoissonNoise
+  scale: 100.0         # photons per unit intensity (peak counts)
+data_fidelity:
+  _target_: functionals.PoissonNLL
+  scale: ${problem.noise.scale}
+data:
+  _target_: datasets.FFHQDataset
+  root: /groups/showard/hchen27/WACV2026/dataset/test-ffhq
+  num_images: 5
+  resolution: 256
+evaluator:
+  _target_: eval.ImageEvaluator

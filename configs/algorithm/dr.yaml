@@ -1,0 +1,19 @@
+# G4 Douglas-Rachford: reflections of the data prox (FFT/CG for Gaussian,
+# magnitude projection for phase retrieval) and the regularizer/constraint
+# prox. Generalizes HIO on phase retrieval.
+name: dr
+method:
+  _target_: algo.dr.DouglasRachford
+  num_iters: 150
+  log_every: 10
+  tau: 1.0
+  relax: 1.0           # (0, 2); 1 = unrelaxed
+  method: dr           # dr | raar (beta-averaged reflections; raar needs lam=0)
+  beta: 0.9
+  init: default        # default | spectral | hio (phase retrieval warm starts)
+  inner_iters: 20
+  lam: 20.0
+  constraint: box
+  regularizer:
+    _target_: functionals.TV
+    iso: true

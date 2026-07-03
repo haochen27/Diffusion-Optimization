@@ -1,0 +1,12 @@
+# Runtime is provided by `module load pytorch/2.9.1` on the cluster, which
+# already ships torch, hydra-core, omegaconf, piq, scipy, numpy, Pillow, gdown.
+# Listed here for reproducibility elsewhere:
+torch>=2.0
+numpy
+scipy
+Pillow
+hydra-core>=1.3
+omegaconf>=2.3
+piq>=0.8
+gdown
+PyYAML

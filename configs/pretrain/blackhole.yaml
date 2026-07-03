@@ -1,0 +1,22 @@
+# Black-hole (EHT) image prior (VP, SongUNet, 1ch @64).
+name: blackhole
+ckpt: /groups/showard/hchen27/InverseBench/checkpoints/blackhole-50k.pt
+model:
+  _target_: models.precond.VPPrecond
+  model_type: SongUNet
+  img_resolution: 64
+  img_channels: 1
+  label_dim: 0
+  model_channels: 128
+  channel_mult: [1, 2, 2]
+  attn_resolutions: [16]
+  num_blocks: 1
+  dropout: 0.0
+sampler:
+  num_steps: 1000
+  schedule: vp
+  timestep: vp
+  scaling: vp
+  sigma_max: 100.0
+  sigma_min: 0.01
+  sde: true
