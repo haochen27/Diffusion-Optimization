@@ -1,0 +1,42 @@
+# G9 DiffOps: DAPS/DAPS++-style annealed diffusion posterior with a nested
+# classical inner solver. Swap the inner family per problem via CLI, e.g.
+#   algorithm.method.inner._target_=algo.fista.FISTA
+#   algorithm.method.inner._target_=algo.sampling.MALA  (original DAPS Langevin)
+name: diffops
+method:
+  _target_: algo.diffops.DiffOps
+  _recursive_: false     # DiffOps instantiates the nested inner solver itself
+  pretrain: ffhq256      # configs/pretrain/<name>.yaml, lazy-loaded at first solve()
+  sigma_bar: 1.0         # sigma > bar: 1-NFE Tweedie; <= bar: PF-ODE (DAPS++ gate)
+                         # huge => classic DAPS (ODE everywhere); 0 => all-Tweedie
+  sde: false             # stochastic instead of PF-ODE denoising below the gate
+  beta: 1.0              # anchor coupling lam_t = 4*beta/sigma_t^2
+                         # 0.04 = (tau/sigma_fid)^2 reproduces DAPS tau=0.01
+  annealing:             # utils.scheduler.Scheduler kwargs
+    num_steps: 50
+    sigma_max: 100.0
+    sigma_min: 0.1
+    sigma_final: 0.0
+    schedule: linear
+    timestep: poly-7
+  diffusion:             # per-step PF-ODE budget; sigma_max is set to sigma_t
+    num_steps: 5
+    sigma_min: 0.01
+    sigma_final: 0.0
+    schedule: linear
+    timestep: poly-7
+  inner:                 # nested solver on D(y,Hx) + lam_t/2||x-x0hat||^2 + lam*R
+    _target_: algo.gd.GD
+    num_iters: 20
+    step_size: null      # null => DiffOps tracks 1/(L_data + lam_t) when L is known
+    momentum: nesterov
+    beta: 0.9
+    constraint: none
+    log_every: 0
+    lam: 0.0             # classical-regularizer weight; 0 + Zero = pure prior
+    regularizer:
+      _target_: functionals.Zero   # swap for functionals.TV etc. to combine with the prior
+  num_iters: ${.annealing.num_steps}
+  log_every: 5
+  lam: 0.0
+  constraint: box        # final projection to [0,1] only
