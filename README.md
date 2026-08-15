@@ -208,10 +208,19 @@ annealing step `sigma_t` (state `u` in prior space [-1,1], images `x` in
 Iteration control: `annealing.num_steps` (outer anneal), `diffusion.num_steps`
 (ODE budget per denoise), `inner.num_iters` (inner optimization), `sigma_bar`
 (huge = classic DAPS, 0 = all-Tweedie cheapest), `beta` (anchor weight),
-`sde` (stochastic denoising). Inner families verified: `gd` (default),
-`fista`, `cg` (exact anchored solve — all three agree to 0.01 dB), `mala`
-(the original DAPS Langevin flavor; needs step tuning on nonlinear ops).
-`inner.num_iters=0` degenerates to annealed unconditional sampling.
+`sde` (stochastic denoising). `inner.num_iters=0` degenerates to annealed
+unconditional sampling.
+
+Every solver family plugs in as the inner (smoke-tested on inpainting, 5
+FFHQ images): the smooth/Krylov/robust families `gd pgd cg fista lbfgs
+newton lm irls` all land on the identical anchored optimum (25.93 dB), the
+splitting pair `dr admm` sits slightly above it (26.09 / 26.05 — laxer data
+fit, better SSIM/LPIPS), the samplers work as posterior variants at their
+expected strength (`mala` 23.2, `smc` 17.8, `mh` 11.0 — random walk cannot
+fit 196k dims), and `dfo` runs as the black-box baseline (13.5, 8x8 DCT).
+`wiener` (non-FFT operator here) and `rl` (Gaussian fidelity) SKIP cleanly
+via check_compat; `pdhg` declines Anchored by design (its regularizer lives
+in the dual TV block).
 
 Defaults (50 anneal steps, 98 NFE, ~3-6 s/image on an A10, 5 FFHQ test
 images, sigma=0.05 in [0,1]):

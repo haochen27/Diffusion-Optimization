@@ -25,15 +25,19 @@ class IRLS(Solver):
 
     def check_compat(self):
         super().check_compat()
-        if self.lam > 0 and type(self.reg).__name__ not in ('Zero', 'Tikhonov'):
+        reg = self.reg.base if type(self.reg).__name__ == 'Anchored' else self.reg
+        if self.lam > 0 and type(reg).__name__ not in ('Zero', 'Tikhonov'):
             raise IncompatibleSolverError(
-                f"IRLS needs a quadratic regularizer (Zero/Tikhonov); "
-                f"got {type(self.reg).__name__}")
+                f"IRLS needs a quadratic regularizer (Zero/Tikhonov, possibly "
+                f"Anchored); got {type(reg).__name__}")
 
     def solve(self, y, x_init=None):
         sigma = self.fid.sigma
         s2 = sigma ** 2
         x = self.default_init(y) if x_init is None else x_init.clone()
+        # affine-quadratic regularizers (e.g. Anchored): grad(v) = A v + g0;
+        # keep the linear part in the CG operator and move g0 to the RHS
+        g0 = self.reg.grad(torch.zeros_like(x)) if self.lam else None
         for k in range(self.num_outer):
             r = (self.op(x) - y) / sigma
             w = torch.clamp(self.delta / r.abs().clamp(min=1e-12), max=1.0)
@@ -41,10 +45,12 @@ class IRLS(Solver):
             def matvec(v):
                 out = self.op.adjoint(w * self.op(v)) / s2
                 if self.lam:
-                    out = out + self.lam * self.reg.grad(v)
+                    out = out + self.lam * (self.reg.grad(v) - g0)
                 return out
 
             b = self.op.adjoint(w * y) / s2
+            if self.lam:
+                b = b - self.lam * g0
             x = cg_solve(matvec, b, x0=x, n_iter=self.inner_iters)
             self.log_iter(k, x, y)
         return self.project(x)

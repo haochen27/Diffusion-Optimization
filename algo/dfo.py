@@ -44,14 +44,14 @@ class DFO(Solver):
     def solve(self, y, x_init=None):
         x0 = self.default_init(y) if x_init is None else x_init
         shape = x0.shape
-        coeffs0 = scipy.fft.dctn(x0[0].numpy(), axes=(-2, -1), norm='ortho')
+        coeffs0 = scipy.fft.dctn(x0[0].detach().cpu().numpy(), axes=(-2, -1), norm='ortho')
         theta0 = coeffs0[:, :self.K, :self.K].ravel().copy()
         self._n_eval = 0
 
         def f(theta):
             self._n_eval += 1
             with torch.no_grad():
-                x = self._theta_to_x(theta, shape)
+                x = self._theta_to_x(theta, shape).to(y.device)
                 u = self.objective(x, y).sum().item()
             if self.log_every and self._n_eval % (self.log_every * 10) == 0:
                 self.history['iter'].append(self._n_eval)
@@ -75,4 +75,4 @@ class DFO(Solver):
                     if self.method == 'powell' else {'maxfev': self.max_fevals})
             if res.fun < best_f:
                 best_theta, best_f = res.x, res.fun
-        return self._theta_to_x(best_theta, shape)
+        return self._theta_to_x(best_theta, shape).to(y.device)
