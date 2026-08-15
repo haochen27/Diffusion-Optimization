@@ -244,16 +244,32 @@ inject error larger than the sigma_t the denoiser removes next): in the
 additive/Gaussian case the anchor penalty `lam_t = 4*beta/sigma_t^2` already
 enforces it — the effective step is `1/(L + lam_t) -> sigma_t^2/(4 beta)` —
 so with `beta=1` the per-cycle inner budget reduces to what the data term's
-conditioning needs: `inner.num_iters=1` matches the full baseline on
-down_sampling (25.77 vs 25.74), 5 iterations suffice on gaussian_blur
-(26.02 vs 26.04), while nonconvex phase retrieval still needs its ~20
-Gauss-Newton iterations (1-step collapses to 12.0). `trust_c` adds the
-displacement clamp `alpha = min(alpha_max, c*sigma_t/2 / RMS(x0y - x0hat))`
-on top: it never engages on penalized Gaussian steps (alpha = 1 throughout,
-confirming the penalty is the damping), mildly helps nonconvex GN as a guard
-(phase retrieval 23.3 -> 23.5 with lower variance), and is the mechanism to
-use for penalty-free multiplicative updates (Poisson RL, per the paper).
-A pure-data 1-step loop without the penalty (`beta=0`) overfits cumulatively
+conditioning needs, validated across all seven FFHQ tasks:
+
+| problem | n=1 | n=5 | n=20 | minimal setting |
+|---|---|---|---|---|
+| gaussian_blur | 24.78 | 26.02 | 26.04 | **`inner=wiener`: exact 1-shot FFT prox, 26.06** |
+| motion_blur | 21.48 | 25.28 | 25.40 | **`inner=wiener`: 25.57 (beats iterative)** |
+| down_sampling | 25.77 | — | 25.74 | `n=1` (disjoint support: one step is exact) |
+| inpainting | 26.00 | 25.93 | 25.93 | `n=1` (mask rows disjoint) |
+| hdr | 23.40 | 23.79 | 23.85 | `n=5` |
+| nonlinear_blur | 21.49 | 22.61 | 22.58 | `n=5` (2.5x faster) |
+| phase_retrieval | 11.96 | 14.84 | 23.27 | `lm n=20 trust_c=1` -> 23.52 (nonconvex) |
+
+So "one application per cycle" holds for 4/7 problems once the application is
+the right one: a single penalized gradient step where operator rows are
+disjoint, or the closed-form anchored Wiener/Tikhonov solve (the exact prox,
+two FFTs) for circular convolutions — same mechanics, the penalty carries the
+sigma-adaptivity. Smooth nonlinear operators need ~5 backtracked steps, and
+only nonconvex phase retrieval needs a real inner loop (one Gauss-Newton
+linearization per cycle cannot extract the recoverable information).
+`trust_c` adds the displacement clamp
+`alpha = min(alpha_max, c*sigma_t/2 / RMS(x0y - x0hat))` on top: it never
+engages on penalized Gaussian steps (alpha = 1 throughout, confirming the
+penalty is the damping), mildly helps nonconvex GN as a guard (phase
+retrieval 23.3 -> 23.5 with lower variance), and is the mechanism for
+penalty-free multiplicative updates (Poisson RL, per the paper). A pure-data
+1-step loop without the penalty (`beta=0`) overfits cumulatively
 (down_sampling misfit 0.009 << the 0.05 noise floor) even though each single
 displacement respects the bound — keep the penalty on for Gaussian data.
 

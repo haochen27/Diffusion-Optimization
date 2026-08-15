@@ -30,10 +30,11 @@ class Wiener(Solver):
 
     def check_compat(self):
         super().check_compat()
-        if self.lam > 0 and type(self.reg).__name__ not in ('Zero', 'Tikhonov'):
+        reg = self.reg.base if type(self.reg).__name__ == 'Anchored' else self.reg
+        if self.lam > 0 and type(reg).__name__ not in ('Zero', 'Tikhonov'):
             raise IncompatibleSolverError(
-                f"Wiener needs a quadratic regularizer (Zero/Tikhonov); "
-                f"got {type(self.reg).__name__}")
+                f"Wiener needs a quadratic regularizer (Zero/Tikhonov, possibly "
+                f"Anchored); got {type(reg).__name__}")
 
     def solve(self, y, x_init=None):
         m = self.op.kernel_fft()  # (H, W) complex
@@ -45,15 +46,25 @@ class Wiener(Solver):
             x = torch.fft.ifft2(x_hat * keep).real
             self.log_iter(self.num_iters - 1, x, y)
             return self.project(x)
-        lam_eff = self.lam * self.fid.sigma ** 2
-        if self.lam > 0 and getattr(self.reg, 'mode', 'identity') == 'gradient':
+        # anchored regularizers solve exactly too: the mu/2||x-a||^2 term adds
+        # sigma^2*lam*mu to the denominator and its FFT'd anchor to the numerator
+        reg, lam_q, mu, anchor = self.reg, self.lam, 0.0, None
+        if type(self.reg).__name__ == 'Anchored':
+            mu = self.lam * self.reg.mu
+            anchor = self.reg.anchor
+            reg, lam_q = self.reg.base, self.lam * self.reg.lam_r
+        s2 = self.fid.sigma ** 2
+        if lam_q > 0 and getattr(reg, 'mode', 'identity') == 'gradient':
             u = torch.arange(H, device=y.device)
             v = torch.arange(W, device=y.device)
             l_hat = (4 * torch.sin(torch.pi * u / H) ** 2)[:, None] \
                 + (4 * torch.sin(torch.pi * v / W) ** 2)[None, :]
         else:
             l_hat = torch.ones(H, W, device=y.device)
-        denom = m.abs() ** 2 + lam_eff * l_hat + self.eps
-        x = torch.fft.ifft2(torch.conj(m) * torch.fft.fft2(y) / denom).real
+        num = torch.conj(m) * torch.fft.fft2(y)
+        if mu and anchor is not None:
+            num = num + s2 * mu * torch.fft.fft2(anchor)
+        denom = m.abs() ** 2 + s2 * (lam_q * l_hat + mu) + self.eps
+        x = torch.fft.ifft2(num / denom).real
         self.log_iter(self.num_iters - 1, x, y)
         return self.project(x)
