@@ -19,8 +19,11 @@ class GaussianNoise(NoiseModel):
         self.sigma = sigma
 
     def sample(self, y0, generator=None):
-        n = torch.randn(y0.shape, generator=generator, device=y0.device, dtype=y0.dtype)
-        return y0 + self.sigma * n
+        # draw on the generator's device (CPU in main.py) so the measurement is
+        # bit-identical regardless of cfg.device
+        device = generator.device if generator is not None else y0.device
+        n = torch.randn(y0.shape, generator=generator, device=device, dtype=y0.dtype)
+        return y0 + self.sigma * n.to(y0.device)
 
 
 class PoissonNoise(NoiseModel):
@@ -34,6 +37,9 @@ class PoissonNoise(NoiseModel):
         self.scale = scale
 
     def sample(self, y0, generator=None):
-        rate = torch.clamp(y0, min=0.0) * self.scale
+        # sample and rescale on the generator's device (CPU in main.py) so the
+        # measurement is bit-identical regardless of cfg.device
+        device = generator.device if generator is not None else y0.device
+        rate = (torch.clamp(y0, min=0.0) * self.scale).to(device)
         counts = torch.poisson(rate, generator=generator)
-        return counts / self.scale
+        return (counts / self.scale).to(y0.device)

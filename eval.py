@@ -30,6 +30,7 @@ class ImageEvaluator:
         }
         if self.lpips is not None:
             with torch.no_grad():
+                self.lpips = self.lpips.to(pred.device)
                 m['lpips'] = self.lpips(pred, target).mean().item()
         if self.forward_op is not None and observation is not None:
             with torch.no_grad():
