@@ -239,6 +239,24 @@ adds its sigma=0.05 noise in [-1,1] space, i.e. half this repo's noise
 (verified: gaussian_blur 26.0 -> 26.9 dB at `problem.noise.sigma=0.025`;
 phase retrieval stays ~23 — mode-finding-limited, not noise-limited).
 
+**Information matching** (the ICLR2027A principle: the data step must not
+inject error larger than the sigma_t the denoiser removes next): in the
+additive/Gaussian case the anchor penalty `lam_t = 4*beta/sigma_t^2` already
+enforces it — the effective step is `1/(L + lam_t) -> sigma_t^2/(4 beta)` —
+so with `beta=1` the per-cycle inner budget reduces to what the data term's
+conditioning needs: `inner.num_iters=1` matches the full baseline on
+down_sampling (25.77 vs 25.74), 5 iterations suffice on gaussian_blur
+(26.02 vs 26.04), while nonconvex phase retrieval still needs its ~20
+Gauss-Newton iterations (1-step collapses to 12.0). `trust_c` adds the
+displacement clamp `alpha = min(alpha_max, c*sigma_t/2 / RMS(x0y - x0hat))`
+on top: it never engages on penalized Gaussian steps (alpha = 1 throughout,
+confirming the penalty is the damping), mildly helps nonconvex GN as a guard
+(phase retrieval 23.3 -> 23.5 with lower variance), and is the mechanism to
+use for penalty-free multiplicative updates (Poisson RL, per the paper).
+A pure-data 1-step loop without the penalty (`beta=0`) overfits cumulatively
+(down_sampling misfit 0.009 << the 0.05 noise floor) even though each single
+displacement respects the bound — keep the penalty on for Gaussian data.
+
 ```bash
 python main.py problem=gaussian_blur algorithm=diffops exp_name=demo device=cuda
 # swap the inner solver / add a classical regularizer on top of the prior:

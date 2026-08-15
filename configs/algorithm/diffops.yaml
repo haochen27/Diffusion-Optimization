@@ -12,6 +12,11 @@ method:
   sde: false             # stochastic instead of PF-ODE denoising below the gate
   beta: 1.0              # anchor coupling lam_t = 4*beta/sigma_t^2
                          # 0.04 = (tau/sigma_fid)^2 reproduces DAPS tau=0.01
+  trust_c: null          # sigma-matched trust region: relax the inner displacement
+                         # to alpha = min(alpha_max, c*sigma_t/2 / RMS(x0y - x0hat)).
+                         # With it, inner.num_iters=1 + beta=0 is the canonical
+                         # information-matched single step (any inner family).
+  alpha_max: 1.0
   annealing:             # utils.scheduler.Scheduler kwargs
     num_steps: 50
     sigma_max: 100.0

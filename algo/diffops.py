@@ -43,12 +43,20 @@ class DiffOps(Solver):
 
     def __init__(self, forward_op, data_fidelity, inner=None, pretrain='ffhq256',
                  annealing=None, diffusion=None, sigma_bar=1.0, sde=False,
-                 beta=1.0, **kwargs):
+                 beta=1.0, trust_c=None, alpha_max=1.0, **kwargs):
         super().__init__(forward_op, data_fidelity, **kwargs)
         self.pretrain = pretrain
         self.sigma_bar = sigma_bar
         self.sde = sde
         self.beta = beta
+        # sigma-matched trust region (information matching): the data step must
+        # not inject error larger than the noise the denoiser removes next, so
+        # the inner displacement is relaxed to alpha = min(alpha_max,
+        # c * sigma_t/2 / RMS(x0y - x0hat)) (sigma_t/2 = repo-space noise
+        # scale). With it, one inner iteration is canonical and lam_t optional
+        # (beta=0): the clamp replaces the penalty as the coupling.
+        self.trust_c = trust_c  # None = off
+        self.alpha_max = alpha_max
         self.annealing = Scheduler(**OmegaConf.to_container(annealing, resolve=True))
         self.diffusion_cfg = OmegaConf.to_container(diffusion, resolve=True)
         self.inner = instantiate(inner, forward_op=forward_op, data_fidelity=data_fidelity)
@@ -118,8 +126,14 @@ class DiffOps(Solver):
             self.inner.reg.mu = lam_t
             self._set_inner_step(L_data, lam_t)
             x0y = self.inner.solve(y, x_init=anchor)
+            alpha = 1.0
+            if self.trust_c is not None:
+                delta = x0y - anchor
+                rms = delta.pow(2).mean().sqrt().item()
+                alpha = min(self.alpha_max, self.trust_c * (sigma / 2) / (rms + 1e-12))
+                x0y = anchor + alpha * delta
             sigma_next = float(self.annealing.sigma_steps[step + 1])
             ut = (2.0 * x0y - 1.0) + sigma_next * torch.randn_like(ut)
-            self.log_iter(step, x0y, y, sigma=sigma, lam=lam_t)
+            self.log_iter(step, x0y, y, sigma=sigma, lam=lam_t, alpha=alpha)
         self.extras['nfe'] = self._nfe
         return self.project(x0y)
