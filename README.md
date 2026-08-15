@@ -70,6 +70,7 @@ projection, split/dual, sampling prior) — definitions in `algo/base.py`.
 | `mh` | MH | G9 | random-walk Metropolis-Hastings (gradient-free), in `sampling.py` |
 | `mala` | MALA | G9 | Langevin sampling; `num_leapfrog>1` = HMC; mean + pixelwise std, in `sampling.py` |
 | `smc` | SMC | G9 | sequential Monte Carlo: tempering ladder + resampling + tempered moves, in `sampling.py` |
+| `diffops` | DiffOps | G9 | annealed diffusion posterior (DAPS/DAPS++ design): Tweedie/PF-ODE denoise, nested classical inner solver, VE re-noising |
 
 Regularizers (`functionals/regularizers.py`, pick via
 `algorithm.method.regularizer` + `lam`): `Zero`, `Tikhonov`
@@ -92,11 +93,14 @@ cleanly, so sweeps never crash.
 | admm | Y | Y | Y | Y | – | – | – | Y | Y |
 | pdhg | Y | Y | Y | Y | – | – | – | Y | Y |
 | rl | – | Y | Y | Y | – | – | – | – | Y |
+| diffops | Y | Y | Y | Y | Y | Y | Y | Y | Y‡ |
 
 \* HDR gradients vanish in saturated regions — runs, but clipped content is
 unrecoverable classically. † needs an explicit `step_size` on nonlinear
 operators. RL rejects SR (bicubic kernel has negative lobes). Phase-retrieval
-metrics are computed up to the global rot180 ambiguity.
+metrics are computed up to the global rot180 ambiguity. ‡ `diffops` inherits
+its inner solver's compatibility (default `gd` inner: everything) and needs a
+pretrain whose resolution matches the operator (`ffhq256` = 256px).
 
 ## Design coverage (the classical method map)
 
@@ -179,9 +183,62 @@ The smoke test checks load + finite sampling only; real samples need the
 per-config `sampler.num_steps` (`--steps 200` EDM / `--steps 1000` VP —
 verified on CPU: ~7 min blackhole, ~30 min microscopy, ~25 min MRI,
 ~100 min ffhq256; previews in `exps/pretrain_smoke/`). Each prior samples
-in its own trained space — conditional solvers (next phase) must convert at
-the boundary ([0,1] <-> [-1,1] for `ffhq256`, mean/std for the science
-domains).
+in its own trained space — conditional solvers must convert at the boundary
+([0,1] <-> [-1,1] for `ffhq256`, mean/std for the science domains).
+
+## Diffusion-prior posterior solver (`diffops`)
+
+`algo/diffops.py` joins the two halves of the repo: the DAPS/DAPS++ annealing
+loop with any classical solver nested as the data-consistency step. Per
+annealing step `sigma_t` (state `u` in prior space [-1,1], images `x` in
+[0,1], `u = 2x - 1`):
+
+1. **Denoise**: `u0hat = net(u_t, sigma_t)` (1-NFE Tweedie) when
+   `sigma_t > sigma_bar`, else an Euler PF-ODE from `sigma_t` to 0
+   (`diffusion.num_steps` NFE) — the DAPS++ gate.
+2. **Inner solve**: the nested solver minimizes
+   `D(y, H(x)) + lam_t/2 ||x - x0hat||^2 + lam * R(x)` from
+   `x_init = x0hat`, with `lam_t = 4*beta/sigma_t^2` (the factor 4 is the
+   [-1,1] -> [0,1] range change). The coupling is a `functionals.Anchored`
+   wrapper around the inner's own regularizer, so `R` stays a free choice —
+   `Zero` (default) is the pure-prior comparison mode.
+3. **Re-noise**: `u_{t+1} = (2*x0y - 1) + sigma_{t+1} * eps` until the
+   annealing grid (last sigma ~ 0) is exhausted.
+
+Iteration control: `annealing.num_steps` (outer anneal), `diffusion.num_steps`
+(ODE budget per denoise), `inner.num_iters` (inner optimization), `sigma_bar`
+(huge = classic DAPS, 0 = all-Tweedie cheapest), `beta` (anchor weight),
+`sde` (stochastic denoising). Inner families verified: `gd` (default),
+`fista`, `cg` (exact anchored solve — all three agree to 0.01 dB), `mala`
+(the original DAPS Langevin flavor; needs step tuning on nonlinear ops).
+`inner.num_iters=0` degenerates to annealed unconditional sampling.
+
+Defaults (50 anneal steps, 98 NFE, ~3-6 s/image on an A10, 5 FFHQ test
+images, sigma=0.05 in [0,1]):
+
+| problem | PSNR | LPIPS | classical reference |
+|---|---|---|---|
+| gaussian_blur | 26.04 | 0.219 | cg 24.69 / LPIPS 0.373 |
+| motion_blur | 25.40 | 0.239 | |
+| down_sampling | 25.74 | 0.245 | |
+| inpainting | 25.93 | 0.184 | |
+| hdr | 23.85 | 0.239 | |
+| nonlinear_blur | 22.58 | 0.316 | |
+| phase_retrieval | 17.05 +/- 3.5 | 0.484 | classical plateau ~14.3 |
+
+Phase retrieval keeps its high per-image variance (13-22 dB) — the DAPS
+paper's remedy is best-of-N restarts. Published FFHQ DAPS++ numbers are
+~2 dB higher across the board because InverseBench adds its sigma=0.05
+noise in [-1,1] space, i.e. half the noise of this repo's convention.
+
+```bash
+python main.py problem=gaussian_blur algorithm=diffops exp_name=demo device=cuda
+# swap the inner solver / add a classical regularizer on top of the prior:
+python main.py problem=inpainting algorithm=diffops device=cuda \
+  algorithm.method.inner._target_=algo.fista.FISTA \
+  algorithm.method.inner.regularizer._target_=functionals.TV \
+  algorithm.method.inner.lam=5.0
+```
 
 ## Layout
 

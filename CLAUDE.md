@@ -10,7 +10,7 @@ Runtime comes from the cluster module, not pip — do NOT create a venv/conda or
 source /etc/profile.d/modules.sh; module load pytorch/2.9.1   # torch + hydra + omegaconf + piq + scipy + gdown
 ```
 
-Nodes are CPU-only; `device: cpu` is the default everywhere. `bash download.sh` (one-time) fetches the KernelWizard checkpoint needed by `nonlinear_blur` into `operators/bkse/experiments/pretrained/`.
+`device: cpu` is the default; on GPU nodes pass `device=cuda` (measurements stay bit-identical — noise is drawn on the CPU generator). `bash download.sh` (one-time) fetches the KernelWizard checkpoint needed by `nonlinear_blur` into `operators/bkse/experiments/pretrained/`.
 
 ## Commands
 
@@ -22,7 +22,7 @@ python scripts/test_diffusion.py --steps 8  # load every diffusion prior + short
 python scripts/summarize.py               # aggregate exps/ metrics
 ```
 
-Problems: `gaussian_blur`, `motion_blur`, `down_sampling`, `inpainting`, `phase_retrieval`, `nonlinear_blur`, `hdr`, plus `*_poisson` variants (see `configs/problem/`). Algorithms: `wiener cg gd lbfgs lm newton pgd fista dr admm pdhg rl irls dfo mh mala smc` (see `configs/algorithm/`).
+Problems: `gaussian_blur`, `motion_blur`, `down_sampling`, `inpainting`, `phase_retrieval`, `nonlinear_blur`, `hdr`, plus `*_poisson` variants (see `configs/problem/`). Algorithms: `wiener cg gd lbfgs lm newton pgd fista dr admm pdhg rl irls dfo mh mala smc diffops` (see `configs/algorithm/`).
 
 Results land in `exps/<problem>/<algorithm>/<exp_name>/` (resolved config, `log.txt`, `result_<id>.pt`, `compare_<id>.png`, `metrics.json`). Existing `result_*.pt` are **reused** (per-image resume) — delete the exp dir to force recompute.
 
@@ -37,12 +37,13 @@ Everything minimizes `U(x) = D(y, H(x)) + lam * R(x) + I_C(x)` with pluggable pi
 - `algo/` — one file per design (variants are settings), all subclassing `algo/base.py:Solver`, which provides `objective`, `grad_smooth`, `default_init` (normalized backprojection), `estimate_lipschitz` (power iteration), constraint projection, and iteration-history logging.
 - `main.py` — instantiates operator + noise + fidelity + dataset + solver + evaluator from config, generates measurements, runs `solve(y)`, saves results/metrics.
 - `models/` + `configs/pretrain/` — pretrained diffusion priors (EDM/VP denoisers `net(x, sigma)`): `models.load_pretrain(cfg)` loads a config+checkpoint pair; `utils/scheduler.py` + `utils/diffusion.py` hold the Euler reverse-SDE/ODE sampler. Checkpoints referenced in place from `/groups/showard/hchen27/InverseBench/checkpoints/`.
+- `algo/diffops.py` — the bridge between the two: DAPS/DAPS++ annealing (Tweedie above `sigma_bar`, PF-ODE below) with any classical solver nested as the per-step data-consistency step on `D + lam_t/2||x - x0hat||^2 + lam*R` (`functionals.Anchored` wraps the inner's regularizer; `lam_t = 4*beta/sigma_t^2`). State is in prior space [-1,1]; conversion only at the anchor boundary. Iteration knobs: `annealing.num_steps` x `inner.num_iters` x `diffusion.num_steps`; `inner.num_iters=0` = unconditional sampling. See the README `diffops` section for measured baselines.
 
 **Compatibility system**: solvers declare requirements as class attributes (`requires_linear`, `requires_fft_diagonalizable`, `supported_fidelities`, `smooth_regularizer_only`, `prox_regularizer_only`, ...); `Solver.check_compat()` raises `IncompatibleSolverError` and `main.py` logs + exits cleanly, so sweeps never crash. See the README compat matrix.
 
 **Design taxonomy**: every solver class declares `design = (group, method, A-technique, B-technique)` — groups G1–G9 are the solver families, A1–A9 the data-term techniques, B0–B5 the regularizer/constraint techniques (definitions in `algo/base.py`; `main.py` logs the slot at startup). The README's "Design coverage" table maps the full classical method space onto the solvers — directly, as a variant setting, or with the reason a method is deliberately absent.
 
-**Adding a solver**: one `algo/` file per *design* — variants of the same design are settings on the existing class (ISTA is `fista accelerate=false`, HMC is `mala num_leapfrog>1`, OSEM is `rl num_subsets>1`), not new files or configs. For a genuinely new design: subclass `Solver`, implement `solve(y, x_init=None)`, declare compat flags and the `design` tuple, add `configs/algorithm/<name>.yaml` (Hydra `_target_` style). A future diffusion-prior sampler is just another `Solver`. **Adding an operator**: subclass `Operator`/`LinearOperator` with `@register_operator`, add a problem config.
+**Adding a solver**: one `algo/` file per *design* — variants of the same design are settings on the existing class (ISTA is `fista accelerate=false`, HMC is `mala num_leapfrog>1`, OSEM is `rl num_subsets>1`), not new files or configs. For a genuinely new design: subclass `Solver`, implement `solve(y, x_init=None)`, declare compat flags and the `design` tuple, add `configs/algorithm/<name>.yaml` (Hydra `_target_` style); `algo/diffops.py` (diffusion-prior posterior sampler with a nested inner solver) is the template for solvers that compose other solvers (`_recursive_: false` + `instantiate(inner, forward_op=..., data_fidelity=...)`). **Adding an operator**: subclass `Operator`/`LinearOperator` with `@register_operator`, add a problem config.
 
 ## Conventions and gotchas
 
