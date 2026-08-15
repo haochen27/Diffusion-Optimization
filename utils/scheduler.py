@@ -108,7 +108,8 @@ class Scheduler:
         if timestep == 'log':
             get_time_step_fn = lambda r: sigma_max ** 2 * (sigma_min ** 2 / sigma_max ** 2) ** r
         elif timestep.startswith('poly'):
-            p = int(timestep.split('-')[1])
+            # 'poly-7' => p=7; 'poly--7' => p=-7 (steep early decay, DAPS++)
+            p = int(timestep.split('-', 1)[1])
             get_time_step_fn = lambda r: (sigma_max ** (1 / p) + r * (sigma_min ** (1 / p) - sigma_max ** (1 / p))) ** p
         elif timestep == 'vp':
             get_time_step_fn = lambda r: 1 - r * (1 - 1e-3)

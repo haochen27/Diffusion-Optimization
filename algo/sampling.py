@@ -51,6 +51,7 @@ class Sampler(Solver):
         """Hook for subclasses caching per-state quantities (e.g. gradients)."""
 
     def solve(self, y, x_init=None):
+        self._g = None  # MALA's cached gradient must not leak across solve() calls
         x = self.default_init(y) if x_init is None else x_init.clone()
         step = self.step_size if self.step_size is not None else self._init_step(x, y)
         U = self.objective(x, y).sum()

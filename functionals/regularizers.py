@@ -121,6 +121,55 @@ class Tikhonov(Regularizer):
         return u
 
 
+class Anchored(Regularizer):
+    """mu/2 ||x - anchor||^2 + lam_r * R(x): a quadratic coupling to a moving
+    anchor plus an optional classical regularizer (base=Zero => pure anchor).
+
+    Built for annealed diffusion-prior solvers: the outer loop re-points
+    `anchor` (the denoised estimate) and `mu` (the annealing weight) each step
+    while the wrapped solver runs with lam=1. The prox stays exact for any
+    prox-capable base because the quadratic folds into the input:
+      prox_tau(x) = base.prox((x + tau*mu*a) / s, tau*lam_r / s),  s = 1 + tau*mu.
+    """
+
+    def __init__(self, base=None, lam_r=0.0, mu=0.0, anchor=None):
+        self.base = base if base is not None else Zero()
+        self.lam_r = lam_r
+        self.mu = mu
+        self.anchor = anchor
+
+    @property
+    def is_smooth(self):
+        return self.base.is_smooth or not self.lam_r
+
+    @property
+    def has_prox(self):
+        return self.base.has_prox or not self.lam_r
+
+    def value(self, x):
+        v = torch.zeros(x.shape[0], device=x.device, dtype=x.dtype)
+        if self.mu:
+            v = v + 0.5 * self.mu * ((x - self.anchor) ** 2).flatten(1).sum(-1)
+        if self.lam_r:
+            v = v + self.lam_r * self.base.value(x)
+        return v
+
+    def grad(self, x):
+        g = torch.zeros_like(x)
+        if self.mu:
+            g = g + self.mu * (x - self.anchor)
+        if self.lam_r:
+            g = g + self.lam_r * self.base.grad(x)
+        return g
+
+    def prox(self, x, tau):
+        s = 1.0 + tau * self.mu
+        v = (x + tau * self.mu * self.anchor) / s if self.mu else x
+        if self.lam_r:
+            return self.base.prox(v, tau * self.lam_r / s)
+        return v
+
+
 class TV(Regularizer):
     """Total variation: isotropic sum_i ||(grad x)_i||_2 or anisotropic ||grad x||_1.
 

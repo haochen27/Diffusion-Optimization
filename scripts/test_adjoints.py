@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import torch
 
-from functionals import GaussianLS, PoissonNLL, Tikhonov, TV, grad2d, div2d
+from functionals import Anchored, GaussianLS, PoissonNLL, Tikhonov, TV, grad2d, div2d
 from operators import DownSampling, GaussianBlur, Inpainting, MotionBlur
 from utils.linops import power_iteration
 
@@ -89,6 +89,31 @@ def main():
     u = reg.prox(x, 0.5)
     rel = (u + 0.5 * reg.grad(u) - x).norm().item() / x.norm().item()
     check("Tikhonov(gradient).prox optimality", rel, 1e-4)
+
+    # Anchored: grad vs autograd, exact quadratic-folded prox (pure and with a
+    # smooth base), and Zero-reduction
+    a = torch.rand(1, 3, 64, 64)
+    x = torch.randn(1, 3, 64, 64)
+    reg = Anchored(base=Tikhonov(mode='gradient'), lam_r=0.7, mu=3.0, anchor=a)
+    x_ = x.clone().requires_grad_(True)
+    reg.value(x_).sum().backward()
+    rel = (reg.grad(x) - x_.grad).norm().item() / x_.grad.norm().item()
+    check("Anchored.grad vs autograd", rel, 1e-5)
+    tau = 0.4
+    u = reg.prox(x, tau)
+    rel = (u + tau * reg.grad(u) - x).norm().item() / x.norm().item()
+    check("Anchored(Tikhonov).prox optimality", rel, 1e-4)
+    reg = Anchored(mu=3.0, anchor=a)  # base=Zero: closed form (x + tau*mu*a)/(1+tau*mu)
+    u = reg.prox(x, tau)
+    rel = (u - (x + tau * 3.0 * a) / (1 + tau * 3.0)).norm().item() / x.norm().item()
+    check("Anchored(Zero).prox closed form", rel, 1e-6)
+
+    # Scheduler parses negative poly exponents (DAPS++ 'poly--7')
+    from utils.scheduler import Scheduler
+    sched = Scheduler(num_steps=10, sigma_max=100, sigma_min=0.1, timestep='poly--7')
+    ok = (sched.sigma_steps[0] >= sched.sigma_steps[5] >= sched.sigma_steps[-1]
+          and abs(sched.sigma_steps[0] - 100) < 1e-6)
+    check("Scheduler poly--7 monotone grid", 0.0 if ok else 1.0, 0.5)
 
     # TV prox decreases the Moreau envelope vs identity
     reg = TV()
