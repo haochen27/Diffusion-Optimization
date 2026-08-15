@@ -211,16 +211,28 @@ Iteration control: `annealing.num_steps` (outer anneal), `diffusion.num_steps`
 `sde` (stochastic denoising). `inner.num_iters=0` degenerates to annealed
 unconditional sampling.
 
-Every solver family plugs in as the inner (smoke-tested on inpainting, 5
-FFHQ images): the smooth/Krylov/robust families `gd pgd cg fista lbfgs
-newton lm irls` all land on the identical anchored optimum (25.93 dB), the
-splitting pair `dr admm` sits slightly above it (26.09 / 26.05 — laxer data
-fit, better SSIM/LPIPS), the samplers work as posterior variants at their
-expected strength (`mala` 23.2, `smc` 17.8, `mh` 11.0 — random walk cannot
-fit 196k dims), and `dfo` runs as the black-box baseline (13.5, 8x8 DCT).
-`wiener` (non-FFT operator here) and `rl` (Gaussian fidelity) SKIP cleanly
-via check_compat; `pdhg` declines Anchored by design (its regularizer lives
-in the dual TV block).
+Every solver family plugs in as the inner (smoke-tested + tuned on
+inpainting, 5 FFHQ images; time is s/image on an A10, prior NFE floor
+~3.4 s): the smooth/Krylov/robust families `gd pgd cg fista lbfgs newton lm
+irls` all land on the identical anchored optimum (25.93 dB, ~3.5 s), the
+splitting pair `dr admm` sits slightly above it (26.09 / 26.05, 3.8 s —
+laxer data fit, better SSIM/LPIPS), and the samplers tune to near-optimizer
+quality as true posterior variants: HMC (`mala num_leapfrog=3 num_iters=50`)
+25.69 with the best LPIPS of any inner (0.173, 6.4 s), SMC 25.52 with
+`num_particles=4 moves_per_temp=10 init_noise=0.02` (7.6 s — the default
+init_noise=0.1 corrupts the anchor and costs 8 dB). Genuinely
+budget-limited, not mistuned: `mh` ~11 even at 200 iters/cycle (random walk
+in 196k dims) and `dfo` ~13.5 even at 16x16 DCT / 500 fevals (22.7 s —
+scipy is CPU-serial). `wiener` (non-FFT operator here) and `rl` (Gaussian
+fidelity) SKIP cleanly via check_compat; `pdhg` declines Anchored by design
+(its regularizer lives in the dual TV block). Two more timing facts: the
+minimal-budget settings are also the fastest (wiener inner 3.39 s on blur =
+best PSNR; nonlinear_blur n=5 is 2.7x faster than n=20 at equal quality,
+8.7 vs 23.9 s), and fixed inner steps on nonlinear operators diverge
+(10-14 dB) — the Armijo backtracking is the sigma-adaptive mechanism there,
+so n=1 cannot replace n=5 outside the linear/prox cases. Phase retrieval's
+lm inner costs 48 s/image (jvp/vjp CG inside Gauss-Newton), 96 s at 100
+anneal steps — the one genuinely expensive configuration.
 
 Defaults (50 anneal steps, 98 NFE, ~3-6 s/image on an A10, 5 FFHQ test
 images, sigma=0.05 in [0,1]):
