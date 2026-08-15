@@ -66,8 +66,6 @@ projection, split/dual, sampling prior) — definitions in `algo/base.py`.
 | `pdhg` | PDHG | G5 | Chambolle–Pock primal-dual TV, matrix-free; Gaussian and Poisson |
 | `rl` | RichardsonLucy | G6 | multiplicative EM for Poisson; `num_subsets>1` = OSEM, `tv_lam>0` = TV-MAP |
 | `irls` | IRLS | G7 | Huber reweighted least squares (robust) |
-| `dfo` | DFO | G8 | Powell/Nelder-Mead/annealing over 8x8 DCT coeffs; `num_restarts` = multi-start |
-| `mh` | MH | G9 | random-walk Metropolis-Hastings (gradient-free), in `sampling.py` |
 | `mala` | MALA | G9 | Langevin sampling; `num_leapfrog>1` = HMC; mean + pixelwise std, in `sampling.py` |
 | `smc` | SMC | G9 | sequential Monte Carlo: tempering ladder + resampling + tempered moves, in `sampling.py` |
 | `diffops` | DiffOps | G9 | annealed diffusion posterior (DAPS/DAPS++ design): Tweedie/PF-ODE denoise, nested classical inner solver, VE re-noising |
@@ -86,7 +84,7 @@ cleanly, so sweeps never crash.
 |---|---|---|---|---|---|---|---|---|---|
 | wiener | – | – | Y | Y | – | – | – | Y | – |
 | cg, irls | Y | Y | Y | Y | – | – | – | Y | – |
-| gd, lbfgs, newton, pgd, mala, mh, smc | Y | Y | Y | Y | Y | Y | Y* | Y | Y |
+| gd, lbfgs, newton, pgd, mala, smc | Y | Y | Y | Y | Y | Y | Y* | Y | Y |
 | lm | Y | Y | Y | Y | Y | Y | Y* | Y | – |
 | fista | Y | Y | Y | Y | Y† | Y† | Y† | Y | Y |
 | dr | Y | Y | Y | Y | Y | – | – | Y | – |
@@ -133,10 +131,8 @@ setting of the same design, or why it is deliberately absent.
 | G7 | IRLS | `algorithm=irls` |
 | G7 | Robust ADMM | not built: needs an L1/Laplace fidelity class plus an outlier-corruption problem config — the natural next fidelity |
 | G7 | MM / Majorization-Minimization | meta-recipe, not a solver: `irls` and `rl` are its instances |
-| G8 | Nelder-Mead / Powell | `algorithm=dfo` (`method: powell` / `nelder-mead`) |
-| G8 | Simulated Annealing | `algorithm=dfo algorithm.method.method=dual_annealing` |
-| G8 | CMA-ES / Multi-Start | multi-start: `algorithm=dfo algorithm.method.num_restarts=3`; CMA-ES not built (`cma` package not in the cluster module) |
-| G9 | Metropolis-Hastings / Gibbs | `algorithm=mh`; Gibbs not built (no closed-form pixel-block conditionals kept at this scale) |
+| G8 | Nelder-Mead / Powell / Simulated Annealing / CMA-ES | deliberately absent — a low-dim DCT-basis DFO was built, evaluated, and removed: black-box search is capability-limited at 196k pixels (~13.5 dB as a diffops inner at 16x16 DCT / 500 fevals vs 25.9 for gradient inners; scipy also CPU-serial). CMA-ES additionally lacks a cluster package |
+| G9 | Metropolis-Hastings / Gibbs | deliberately absent — random-walk MH was built, evaluated, and removed (~11 dB as a diffops inner even at 200 iters/cycle: a random walk cannot mix in 196k dims); Gibbs: no closed-form pixel-block conditionals kept at this scale |
 | G9 | MALA / HMC | `algorithm=mala`; HMC = `algorithm.method.num_leapfrog=15 algorithm.method.target_accept=0.65` |
 | G9 | SMC / Parallel Tempering / Laplace | SMC: `algorithm=smc` (tempering ladder, ESS resampling, tempered MALA moves); parallel tempering / Laplace bands not built — Laplace around any MAP is a cheap future add-on |
 
@@ -220,10 +216,12 @@ laxer data fit, better SSIM/LPIPS), and the samplers tune to near-optimizer
 quality as true posterior variants: HMC (`mala num_leapfrog=3 num_iters=50`)
 25.69 with the best LPIPS of any inner (0.173, 6.4 s), SMC 25.52 with
 `num_particles=4 moves_per_temp=10 init_noise=0.02` (7.6 s — the default
-init_noise=0.1 corrupts the anchor and costs 8 dB). Genuinely
-budget-limited, not mistuned: `mh` ~11 even at 200 iters/cycle (random walk
-in 196k dims) and `dfo` ~13.5 even at 16x16 DCT / 500 fevals (22.7 s —
-scipy is CPU-serial). `wiener` (non-FFT operator here) and `rl` (Gaussian
+init_noise=0.1 corrupts the anchor and costs 8 dB). The gradient-free
+corner (random-walk MH, DCT-basis DFO) proved capability-limited rather than
+mistuned — ~11 and ~13.5 dB even with enlarged budgets, since random-walk /
+black-box search cannot cover 196k dims — and both solvers were subsequently
+removed from the toolbox (the negative result stands; see the design-coverage
+table). `wiener` (non-FFT operator here) and `rl` (Gaussian
 fidelity) SKIP cleanly via check_compat; `pdhg` declines Anchored by design
 (its regularizer lives in the dual TV block). Two more timing facts: the
 minimal-budget settings are also the fastest (wiener inner 3.39 s on blur =

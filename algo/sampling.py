@@ -1,13 +1,11 @@
-"""G9 — posterior sampling designs (A8 sampling + B5 prior): random-walk
-Metropolis-Hastings, MALA, HMC, and SMC in one family.
+"""G9 — posterior sampling designs (A8 sampling + B5 prior): MALA, HMC, and
+SMC in one family.
 
 Target p(x|y) ~ exp(-U(x)), U = D(y,H(x)) + lam*R(x). The single-chain
-samplers share the same skeleton — propose, MH accept/reject, adapt the step
-during burn-in, collect thinned samples — and differ only in the proposal
-design:
+samplers share the same skeleton — propose, Metropolis accept/reject, adapt
+the step during burn-in, collect thinned samples — and differ only in the
+proposal design:
 
-  MH    x' = x + s*xi                    gradient-free (any operator/fidelity/
-                                         regularizer); target_accept ~0.234
   MALA  num_leapfrog=1 leapfrog step  =  x - eta*grad U + sqrt(2 eta)*xi with
                                          MH correction; target_accept ~0.55
   HMC   MALA with num_leapfrog>1         long Hamiltonian moves, one grad per
@@ -84,24 +82,6 @@ class Sampler(Solver):
         var = (sq / n_samples - mean ** 2).clamp(min=0.0)
         self.extras['posterior_std'] = var.sqrt().cpu()
         return self.project(mean)
-
-
-class MH(Sampler):
-    """Random-walk Metropolis-Hastings: symmetric Gaussian proposal, so the
-    accept ratio needs only objective values — slow mixing in high dimension
-    (a teaching baseline), but nothing has to be smooth."""
-    design = ('G9', 'Metropolis-Hastings (random walk)', 'A8 sampling', 'B5 prior')
-
-    def __init__(self, forward_op, data_fidelity, target_accept=0.234, **kwargs):
-        super().__init__(forward_op, data_fidelity, target_accept=target_accept, **kwargs)
-
-    def _init_step(self, x, y):
-        return 1e-3  # proposal std in pixel units; adapted during burn-in
-
-    def _propose(self, x, y, U, step):
-        x_prop = x + step * torch.randn_like(x)
-        U_prop = self.objective(x_prop, y).sum()
-        return x_prop, U_prop, U - U_prop
 
 
 class MALA(Sampler):

@@ -8,7 +8,7 @@ EXP=${1:-sweep}
 
 PROBLEMS=(gaussian_blur motion_blur down_sampling inpainting phase_retrieval
           nonlinear_blur hdr gaussian_blur_poisson motion_blur_poisson inpainting_poisson)
-ALGOS=(wiener cg gd lbfgs lm newton pgd fista dr admm pdhg rl irls dfo mh mala smc)
+ALGOS=(wiener cg gd lbfgs lm newton pgd fista dr admm pdhg rl irls mala smc)
 
 for p in "${PROBLEMS[@]}"; do
   for a in "${ALGOS[@]}"; do

@@ -13,7 +13,7 @@ PROBLEMS = ['gaussian_blur', 'motion_blur', 'down_sampling', 'inpainting',
             'gaussian_blur_poisson', 'motion_blur_poisson', 'inpainting_poisson',
             'phase_retrieval', 'nonlinear_blur', 'hdr']
 ALGOS = ['wiener', 'cg', 'gd', 'lbfgs', 'lm', 'pgd', 'fista', 'admm', 'rl', 'irls',
-         'dfo', 'mala']
+         'mala']
 
 
 def main():

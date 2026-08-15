@@ -22,7 +22,7 @@ python scripts/test_diffusion.py --steps 8  # load every diffusion prior + short
 python scripts/summarize.py               # aggregate exps/ metrics
 ```
 
-Problems: `gaussian_blur`, `motion_blur`, `down_sampling`, `inpainting`, `phase_retrieval`, `nonlinear_blur`, `hdr`, plus `*_poisson` variants (see `configs/problem/`). Algorithms: `wiener cg gd lbfgs lm newton pgd fista dr admm pdhg rl irls dfo mh mala smc diffops` (see `configs/algorithm/`).
+Problems: `gaussian_blur`, `motion_blur`, `down_sampling`, `inpainting`, `phase_retrieval`, `nonlinear_blur`, `hdr`, plus `*_poisson` variants (see `configs/problem/`). Algorithms: `wiener cg gd lbfgs lm newton pgd fista dr admm pdhg rl irls mala smc diffops` (see `configs/algorithm/`). (`dfo` and `mh` existed and were removed 2026-08: capability-limited at image scale — documented as deliberate absences in the README design-coverage table.)
 
 Results land in `exps/<problem>/<algorithm>/<exp_name>/` (resolved config, `log.txt`, `result_<id>.pt`, `compare_<id>.png`, `metrics.json`). Existing `result_*.pt` are **reused** (per-image resume) — delete the exp dir to force recompute.
 
