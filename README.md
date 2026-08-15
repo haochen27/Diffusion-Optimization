@@ -226,10 +226,18 @@ images, sigma=0.05 in [0,1]):
 | nonlinear_blur | 22.58 | 0.316 | |
 | phase_retrieval | 17.05 +/- 3.5 | 0.484 | classical plateau ~14.3 |
 
-Phase retrieval keeps its high per-image variance (13-22 dB) — the DAPS
-paper's remedy is best-of-N restarts. Published FFHQ DAPS++ numbers are
-~2 dB higher across the board because InverseBench adds its sigma=0.05
-noise in [-1,1] space, i.e. half the noise of this repo's convention.
+Phase retrieval improves sharply with a PR-native inner solver
+(`gd` 17.0 -> `dr` 20.2 -> `lm` 23.3 dB; `lm` + 100 anneal steps 24.0):
+Gauss-Newton linearization engages the magnitude data term far better than
+plain gradients, so use `inner._target_=algo.lm.LM` there. The 5-step ODE
+tail below `sigma_bar` is worth ~2.7 dB on phase retrieval
+(`diffusion.num_steps=1` = 50 NFE drops to 21.3); `sde=true` hurts. The
+remaining per-image variance (one image can still miss the mode) is the DAPS
+paper's known failure case — its remedy is best-of-N restarts. Published
+FFHQ DAPS++ numbers are ~2 dB higher across the board because InverseBench
+adds its sigma=0.05 noise in [-1,1] space, i.e. half this repo's noise
+(verified: gaussian_blur 26.0 -> 26.9 dB at `problem.noise.sigma=0.025`;
+phase retrieval stays ~23 — mode-finding-limited, not noise-limited).
 
 ```bash
 python main.py problem=gaussian_blur algorithm=diffops exp_name=demo device=cuda

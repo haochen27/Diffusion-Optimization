@@ -10,7 +10,7 @@ Runtime comes from the cluster module, not pip — do NOT create a venv/conda or
 source /etc/profile.d/modules.sh; module load pytorch/2.9.1   # torch + hydra + omegaconf + piq + scipy + gdown
 ```
 
-`device: cpu` is the default; on GPU nodes pass `device=cuda` (measurements stay bit-identical — noise is drawn on the CPU generator). `bash download.sh` (one-time) fetches the KernelWizard checkpoint needed by `nonlinear_blur` into `operators/bkse/experiments/pretrained/`.
+`device: cpu` is the default; on GPU nodes pass `device=cuda` (measurements stay bit-identical — noise is drawn on the CPU generator). Complex-tensor CUDA kernels (phase retrieval's `data_proj`) JIT via NVRTC, which the user-local pip `nvidia` package shadows — prefix GPU runs with `export LD_LIBRARY_PATH=/software/p/pytorch/2.9.1/lib/python3.12/site-packages/nvidia/cu13/lib:$LD_LIBRARY_PATH` or they die with `libnvrtc-builtins.so` errors. `bash download.sh` (one-time) fetches the KernelWizard checkpoint needed by `nonlinear_blur` into `operators/bkse/experiments/pretrained/`.
 
 ## Commands
 

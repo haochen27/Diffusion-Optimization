@@ -28,15 +28,19 @@ class LM(Solver):
 
     def check_compat(self):
         super().check_compat()
-        if self.lam > 0 and type(self.reg).__name__ not in ('Zero', 'Tikhonov'):
+        reg = self.reg.base if type(self.reg).__name__ == 'Anchored' else self.reg
+        if self.lam > 0 and type(reg).__name__ not in ('Zero', 'Tikhonov'):
             raise IncompatibleSolverError(
-                f"LM needs a quadratic regularizer (Zero/Tikhonov); "
-                f"got {type(self.reg).__name__}")
+                f"LM needs a quadratic regularizer (Zero/Tikhonov, possibly "
+                f"Anchored); got {type(reg).__name__}")
 
     def _run(self, x, y):
         s2 = self.fid.sigma ** 2
         mu = self.mu_init
         f = self.objective(x, y).sum()
+        # affine-quadratic regularizers (e.g. Anchored): grad(d) = A d + g0;
+        # the Hessian matvec must use only the linear part
+        g0 = self.reg.grad(torch.zeros_like(x)) if self.lam else None
         for k in range(self.num_iters):
             r = self.op(x) - y
             g = self.op.vjp(x, r) / s2
@@ -46,7 +50,7 @@ class LM(Solver):
             def matvec(d):
                 out = self.op.vjp(x, self.op.jvp(x, d)) / s2 + mu * d
                 if self.lam:
-                    out = out + self.lam * self.reg.grad(d)
+                    out = out + self.lam * (self.reg.grad(d) - g0)
                 return out
 
             delta = cg_solve(matvec, -g, n_iter=self.inner_iters)
