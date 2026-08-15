@@ -5,6 +5,9 @@ __pycache__/
 # experiment results (regenerable; kept on disk, not in git)
 exps/
 
+# literature notes (reference only, not in git)
+ref/
+
 # downloaded checkpoints (bash download.sh restores)
 operators/bkse/experiments/pretrained/
 
