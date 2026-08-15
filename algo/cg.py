@@ -4,6 +4,8 @@
 the (quadratic) regularizer's grad. Early stopping doubles as regularization
 (semi-convergence) when lam = 0.
 """
+import torch
+
 from .base import IncompatibleSolverError, Solver
 from utils.linops import cg_solve
 
@@ -19,21 +21,27 @@ class CG(Solver):
 
     def check_compat(self):
         super().check_compat()
-        if self.lam > 0 and type(self.reg).__name__ not in ('Zero', 'Tikhonov'):
+        reg = self.reg.base if type(self.reg).__name__ == 'Anchored' else self.reg
+        if self.lam > 0 and type(reg).__name__ not in ('Zero', 'Tikhonov'):
             raise IncompatibleSolverError(
-                f"CG needs a quadratic regularizer (Zero/Tikhonov); "
-                f"got {type(self.reg).__name__}")
+                f"CG needs a quadratic regularizer (Zero/Tikhonov, possibly "
+                f"Anchored); got {type(reg).__name__}")
 
     def solve(self, y, x_init=None):
         s2 = self.fid.sigma ** 2
+        b = self.op.adjoint(y) / s2
+        # affine-quadratic regularizers (e.g. Anchored): grad(x) = A x + g0;
+        # keep the linear part in the operator and move g0 to the RHS
+        g0 = self.reg.grad(torch.zeros_like(b)) if self.lam else None
 
         def matvec(x):
             out = self.op.gram(x) / s2
             if self.lam:
-                out = out + self.lam * self.reg.grad(x)
+                out = out + self.lam * (self.reg.grad(x) - g0)
             return out
 
-        b = self.op.adjoint(y) / s2
+        if self.lam:
+            b = b - self.lam * g0
         x0 = self.default_init(y) if x_init is None else x_init
         x = cg_solve(matvec, b, x0=x0, n_iter=self.num_iters, tol=self.tol)
         self.log_iter(self.num_iters - 1, x, y)
