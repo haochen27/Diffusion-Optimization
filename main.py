@@ -28,6 +28,10 @@ def main(cfg):
     # restarts on IDENTICAL measurements are `run_seed=1,2,...`
     torch.manual_seed(cfg.seed if cfg.run_seed is None else cfg.run_seed)
     device = torch.device(cfg.device)
+    if device.type == 'cuda':
+        # batched linalg (e.g. EKI's per-patch solves) crashes in the MAGMA
+        # backend on some GPU generations; cuSOLVER handles all of them
+        torch.backends.cuda.preferred_linalg_library('cusolver')
 
     exp_dir = Path(cfg.exp_root) / cfg.problem.name / cfg.algorithm.name / cfg.exp_name
     exp_dir.mkdir(parents=True, exist_ok=True)

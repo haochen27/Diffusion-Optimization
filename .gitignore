@@ -17,3 +17,6 @@ outputs/
 
 # cluster job-submission scripts (site-specific, keep local)
 scripts/job_*.sh
+
+# UGE job stdout
+*.o[0-9]*
