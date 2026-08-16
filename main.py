@@ -23,7 +23,10 @@ from utils.helper import create_logger, save_compare_png
 
 @hydra.main(config_path='configs', config_name='config', version_base=None)
 def main(cfg):
-    torch.manual_seed(cfg.seed)
+    # run_seed (default: seed) drives only the solver's randomness (anneal
+    # init/re-noise); measurement generators always use `seed`, so independent
+    # restarts on IDENTICAL measurements are `run_seed=1,2,...`
+    torch.manual_seed(cfg.seed if cfg.run_seed is None else cfg.run_seed)
     device = torch.device(cfg.device)
 
     exp_dir = Path(cfg.exp_root) / cfg.problem.name / cfg.algorithm.name / cfg.exp_name

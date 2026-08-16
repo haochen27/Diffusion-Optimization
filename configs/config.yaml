@@ -6,6 +6,7 @@ defaults:
   - override hydra/hydra_logging: none
 
 seed: 0
+run_seed: null  # solver-only RNG override; null = seed. Measurements always use seed
 exp_name: default
 device: cpu
 batch_size: 1   # images solved jointly; measurements stay per-image seeded
