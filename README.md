@@ -66,6 +66,7 @@ projection, split/dual, sampling prior) — definitions in `algo/base.py`.
 | `pdhg` | PDHG | G5 | Chambolle–Pock primal-dual TV, matrix-free; Gaussian and Poisson |
 | `rl` | RichardsonLucy | G6 | multiplicative EM for Poisson; `num_subsets>1` = OSEM, `tv_lam>0` = TV-MAP |
 | `irls` | IRLS | G7 | Huber reweighted least squares (robust) |
+| `eki` | EKI | G8 | Tikhonov ensemble Kalman inversion — derivative-free (forward evals of H only), patch-localized Kalman updates; anchored/Tikhonov terms folded exactly |
 | `mala` | MALA | G9 | Langevin sampling; `num_leapfrog>1` = HMC; mean + pixelwise std, in `sampling.py` |
 | `smc` | SMC | G9 | sequential Monte Carlo: tempering ladder + resampling + tempered moves, in `sampling.py` |
 | `diffops` | DiffOps | G9 | annealed diffusion posterior (DAPS/DAPS++ design): Tweedie/PF-ODE denoise, nested classical inner solver, VE re-noising |
@@ -85,6 +86,7 @@ cleanly, so sweeps never crash.
 | wiener | – | – | Y | Y | – | – | – | Y | – |
 | cg, irls | Y | Y | Y | Y | – | – | – | Y | – |
 | gd, lbfgs, newton, pgd, mala, smc | Y | Y | Y | Y | Y | Y | Y* | Y | Y |
+| eki | Y | Y | Y | Y | Y§ | Y | Y | Y | – |
 | lm | Y | Y | Y | Y | Y | Y | Y* | Y | – |
 | fista | Y | Y | Y | Y | Y† | Y† | Y† | Y | Y |
 | dr | Y | Y | Y | Y | Y | – | – | Y | – |
@@ -99,6 +101,9 @@ operators. RL rejects SR (bicubic kernel has negative lobes). Phase-retrieval
 metrics are computed up to the global rot180 ambiguity. ‡ `diffops` inherits
 its inner solver's compatibility (default `gd` inner: everything) and needs a
 pretrain whose resolution matches the operator (`ffhq256` = 256px).
+§ `eki`'s localized updates need H spatially aligned with x (same or
+integer-coarser grid); on oversampled-Fourier operators (phase retrieval) it
+falls back to a global rank-≤J update — runs, but weak there.
 
 ## Design coverage (the classical method map)
 
@@ -131,7 +136,8 @@ setting of the same design, or why it is deliberately absent.
 | G7 | IRLS | `algorithm=irls` |
 | G7 | Robust ADMM | not built: needs an L1/Laplace fidelity class plus an outlier-corruption problem config — the natural next fidelity |
 | G7 | MM / Majorization-Minimization | meta-recipe, not a solver: `irls` and `rl` are its instances |
-| G8 | Nelder-Mead / Powell / Simulated Annealing / CMA-ES | deliberately absent — a low-dim DCT-basis DFO was built, evaluated, and removed: black-box search is capability-limited at 196k pixels (~13.5 dB as a diffops inner at 16x16 DCT / 500 fevals vs 25.9 for gradient inners; scipy also CPU-serial). CMA-ES additionally lacks a cluster package |
+| G8 | Ensemble Kalman Inversion (model-based DFO) | `algorithm=eki` — patch-localized Tikhonov-EKI: ensemble regression linear model of H + tempered Kalman update, forward evals only; the diffops black-box inner |
+| G8 | Nelder-Mead / Powell / Simulated Annealing / CMA-ES | deliberately absent — a low-dim DCT-basis DFO (direct search, the weakest DFO class per Larson–Menickelly–Wild) was built, evaluated, and removed: ~13.5 dB as a diffops inner vs 25.9 for gradient inners. G8 is instead served by the model-based class (`eki`). CMA-ES additionally lacks a cluster package |
 | G9 | Metropolis-Hastings / Gibbs | deliberately absent — random-walk MH was built, evaluated, and removed (~11 dB as a diffops inner even at 200 iters/cycle: a random walk cannot mix in 196k dims); Gibbs: no closed-form pixel-block conditionals kept at this scale |
 | G9 | MALA / HMC | `algorithm=mala`; HMC = `algorithm.method.num_leapfrog=15 algorithm.method.target_accept=0.65` |
 | G9 | SMC / Parallel Tempering / Laplace | SMC: `algorithm=smc` (tempering ladder, ESS resampling, tempered MALA moves); parallel tempering / Laplace bands not built — Laplace around any MAP is a cheap future add-on |
@@ -217,11 +223,22 @@ quality as true posterior variants: HMC (`mala num_leapfrog=3 num_iters=50`)
 25.69 with the best LPIPS of any inner (0.173, 6.4 s), SMC 25.52 with
 `num_particles=4 moves_per_temp=10 init_noise=0.02` (7.6 s — the default
 init_noise=0.1 corrupts the anchor and costs 8 dB). The gradient-free
-corner (random-walk MH, DCT-basis DFO) proved capability-limited rather than
-mistuned — ~11 and ~13.5 dB even with enlarged budgets, since random-walk /
-black-box search cannot cover 196k dims — and both solvers were subsequently
-removed from the toolbox (the negative result stands; see the design-coverage
-table). `wiener` (non-FFT operator here) and `rl` (Gaussian
+corner splits by DFO class: direct search (random-walk MH, DCT-basis DFO)
+proved capability-limited rather than mistuned — ~11 and ~13.5 dB even with
+enlarged budgets — and both solvers were removed; the model-based class,
+`eki` (patch-localized Tikhonov-EKI, forward evals of H only, ensemble
+re-seeded per anneal step at min(1/sqrt(lam_t), 0.1)), is instead the
+strongest inner measured on three tasks: inpainting 26.84/LPIPS 0.144 (best
+of any inner; 7.3 s), hdr 27.07 vs 23.85 for the gradient best, and
+nonlinear_blur 23.46 vs 22.61 with H treated as a pure black box (57 s —
+batched KernelWizard forwards). The mechanism: the ensemble mean is a
+per-patch MMSE (posterior-mean) data step, not a MAP step, and MMSE is the
+PSNR-optimal estimator. Its honest limits: kernels wider than the patch break
+localization (motion_blur 18.7 — use `wiener` there), down_sampling gives one
+observation per patch (22.4 vs 25.8 for the exact 1-step inner), and a
+global-update EKI (`patch=0`) is a documented failure — rank-≤J updates
+leave diffops at the unconditional level (10.5 dB) regardless of
+beta/spread/iterations/J, the EnKF subspace property in action. `wiener` (non-FFT operator here) and `rl` (Gaussian
 fidelity) SKIP cleanly via check_compat; `pdhg` declines Anchored by design
 (its regularizer lives in the dual TV block). Two more timing facts: the
 minimal-budget settings are also the fastest (wiener inner 3.39 s on blur =

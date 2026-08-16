@@ -115,7 +115,10 @@ class DiffOps(Solver):
         ut = torch.randn(y.shape[0], net.img_channels, net.img_resolution,
                          net.img_resolution, device=y.device) * self.annealing.sigma_max
         self._dim = float(ut[0].numel())
-        L_data = self.inner.estimate_lipschitz(y)
+        # only auto-stepped inners need the data Lipschitz constant; skipping
+        # it otherwise keeps derivative-free inners (eki) on a pure
+        # forward-eval path — no adjoint/vjp anywhere in the data step
+        L_data = self.inner.estimate_lipschitz(y) if self._auto_step else None
         x0y = None
         for step in range(self.annealing.num_steps):
             sigma = float(self.annealing.sigma_steps[step])

@@ -1,0 +1,16 @@
+# G8 Tikhonov-EKI: derivative-free data step — forward evals of H only
+# (ensemble regression linear model + tempered Kalman update; anchored /
+# identity-Tikhonov terms folded exactly as observation blocks).
+name: eki
+method:
+  _target_: algo.eki.EKI
+  num_iters: 10          # tempering count T (Gamma * T per iteration)
+  num_particles: 64      # J: one batched forward eval of H per iteration
+  spread: null           # null => 1/sqrt(anchor weight), capped at spread_cap
+  spread_cap: 0.1
+  patch: 4               # localized Kalman on ps x ps patches; 0 = global (rank<=J)
+  log_every: 5
+  lam: 0.0
+  constraint: box
+  regularizer:
+    _target_: functionals.Zero
