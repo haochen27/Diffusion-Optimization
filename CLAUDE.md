@@ -49,7 +49,8 @@ Everything minimizes `U(x) = D(y, H(x)) + lam * R(x) + I_C(x)` with pluggable pi
 
 - Images are `(1, 3, 256, 256)` float32 in **[0, 1]** — DAPS++-ported code used [-1, 1]; those conversions were deliberately stripped. Data: FFHQ test images 49000–49004 from `/groups/showard/hchen27/WACV2026/dataset/test-ffhq`.
 - Measurement noise is seeded per image (`seed*10000 + int(img_id)`) so every solver sees identical `y`. Don't break this when touching `main.py`.
-- `GaussianLS` is scaled `1/σ²` (σ=0.05 default), so config `lam` values look large — useful λ is in the tens, not ~0.01.
+- Noise convention (since 2026-08-16): config `sigma` is quoted in the standard literature convention per task and `sigma_scale` maps it to this repo's [0,1] pipeline — image-domain tasks use `sigma_scale: 0.5` (σ quoted on [-1,1] signals; effective std 0.025), `phase_retrieval` uses 1.0 (σ quoted on [0,1] Fourier magnitudes). A config `sigma: 0.05` is therefore directly comparable to published 0.05 numbers. Results recorded before this date on image-domain tasks used effective std 0.05 (double).
+- `GaussianLS` is scaled `1/σ_eff²`, so config `lam` values look large — useful λ is in the tens, not ~0.01.
 - Blurs default to `padding_mode: circular` (exact FFT adjoint; required by Wiener and the ADMM FFT x-step). `reflect` exists for DAPS++ parity but loses `fft_diagonalizable`.
 - `PoissonNLL.prox` must run in float64 (float32 discriminant cancellation; `test_adjoints.py` catches it).
 - Diffusion priors sample in their trained space, NOT repo [0,1]: `ffhq256` is [-1,1] (DDPM convention), science domains are mean/std-normalized (see `configs/pretrain/` comments). Convert at the boundary in conditional solvers.

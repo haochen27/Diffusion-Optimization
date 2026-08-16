@@ -1,7 +1,7 @@
 """Measurement noise models: y = H(x) + n (Gaussian) or y = Poisson(H(x)).
 
-Replaces DAPS++ Operator.measure / measure_poisson. All sampling takes an
-optional torch.Generator so measurements are reproducible per image.
+All sampling takes an optional torch.Generator so measurements are
+reproducible per image.
 """
 from abc import ABC, abstractmethod
 
@@ -15,8 +15,12 @@ class NoiseModel(ABC):
 
 
 class GaussianNoise(NoiseModel):
-    def __init__(self, sigma=0.05):
-        self.sigma = sigma
+    """Effective std = sigma * sigma_scale. sigma_scale converts a level
+    quoted for another signal range into [0, 1] units (0.5 when sigma is
+    quoted on [-1, 1] signals)."""
+
+    def __init__(self, sigma=0.05, sigma_scale=1.0):
+        self.sigma = sigma * sigma_scale
 
     def sample(self, y0, generator=None):
         # draw on the generator's device (CPU in main.py) so the measurement is

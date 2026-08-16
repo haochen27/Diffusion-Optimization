@@ -1,44 +1,33 @@
 """G8 — Tikhonov ensemble Kalman inversion (A9 black-box + B1 quadratic/anchored).
 
-Derivative-free data-consistency: only FORWARD evaluations of H, never vjp/
-adjoint/gram. Per iteration, a J-particle ensemble supplies a regression
-linear model of H (statistical linearization: the sample cross-covariance
-replaces the Jacobian), and a tempered Kalman update moves every particle:
+Derivative-free data-consistency: only FORWARD evaluations of H, never
+vjp/adjoint/gram. Per iteration a J-particle ensemble supplies a regression
+linear model of H (the sample cross-covariance replaces the Jacobian) and a
+tempered Kalman update moves every particle:
 
     x_j += Xt a_j,   solve  S a_j = Yt^T r_j / (sigma^2 T) + sum_b w_b/T Xt^T (m_b - x_j)
     S = I_J + Yt^T Yt / (sigma^2 T) + sum_b w_b/T Xt^T Xt          [J x J]
 
-with Xt/Yt the state/observation anomaly matrices, T = num_iters the
+with Xt/Yt the state/observation anomaly matrices and T = num_iters the
 tempering count (Gamma * T per step sums to one full Kalman update for
-linear H), and each quadratic regularizer folded EXACTLY as an extra
+linear H). Each quadratic regularizer folds exactly as an extra
 identity-observation block (weight w_b, mean m_b): the Anchored term
 (w = lam*mu, m = anchor) and identity Tikhonov (w = lam, m = 0).
 
-LOCALIZATION (patch > 0, the default): the global update suffers the EnKF
-subspace property — every correction lives in span(ensemble), rank <= J,
-which is hopeless against the high-rank corrections image operators need
-(measured: a global-update inner leaves diffops at the unconditional level,
-~10.5 dB inpainting, misfit 5x the noise floor, INSENSITIVE to beta/spread/
-iterations/J — rank is the binding constraint). Domain localization, the
-standard EnKF remedy, solves the J x J system independently per ps x ps
-image patch, multiplying the effective update rank by the patch count (at
-ps=4, dp = 48 < J and every patch's update is full-rank). Requires H's
-output to be spatially aligned with its input (inpainting, blurs, hdr);
-otherwise the solver falls back to the global update automatically.
+Localization (patch > 0, the default): global updates live in
+span(ensemble) — rank <= J, far too low for image-scale corrections — so
+the J x J system is solved independently per ps x ps patch, multiplying the
+effective update rank by the patch count (at ps=4 each 48-dim patch update
+is full-rank). Needs H spatially aligned with x: same grid or an
+integer-factor coarser one; otherwise the solver falls back to the global
+update.
 
-This is model-based least-squares DFO in the Larson-Menickelly-Wild
-taxonomy — the class that scales where direct search (the removed dfo/mh)
-provably cannot — and equals EnKG's estimator with the per-particle PF-ODE
-rollouts replaced by the diffops anchor. As a diffops inner the ensemble is
-re-seeded every anneal step from N(x0hat, spread^2 I) with spread =
-min(1/sqrt(lam*mu), spread_cap) — the sigma-matched trust region, capped at
-0.1 (measured best on every task; the cap keeps the linearization in-regime
-for saturating operators like hdr) — so ensemble collapse and
-interpolation-set geometry never need maintenance. Note the estimator: the
-returned ensemble mean is a per-patch MMSE (posterior-mean) data step rather
-than a MAP step, which is why it can beat gradient inners on PSNR
-(inpainting 26.8 vs 26.1, hdr 27.1 vs 23.9, nonlinear_blur 23.5 vs 22.6 —
-the last two with H treated as a pure black box).
+The ensemble is re-seeded each solve from N(x_init, spread^2 I) with
+spread = min(1/sqrt(anchor weight), spread_cap), so as an annealed inner the
+sampling radius tracks the anchor scale and neither ensemble collapse nor
+sample geometry needs maintenance across steps; the cap keeps the
+linearization in-regime for saturating operators. The returned ensemble
+mean is a per-patch posterior-mean (MMSE) estimate rather than a MAP point.
 """
 import torch
 

@@ -76,7 +76,7 @@ class DiffOps(Solver):
         # optional second inner for sigma <= tail_sigma: on nonconvex operators
         # the mode is decided in a mid-sigma band and frozen below it, so an
         # escape-capable inner (dr) can hand off to a sharp refiner (gd/lm)
-        # once escape no longer matters — fixes DR's soft/blurred finishes
+        # once escape no longer matters
         self.inner_tail = None
         self.tail_sigma = tail_sigma
         if inner_tail is not None:
@@ -168,9 +168,9 @@ class DiffOps(Solver):
             # proposal multiplicity: inside the mode-decision band, spend K
             # denoiser calls on K independent re-noise->denoise->solve
             # candidates and keep, per sample, the one with the best data fit.
-            # Selection by misfit is safe here (contra prior-free restarts)
-            # because every candidate comes from the denoiser and is therefore
-            # prior-consistent; the stochastic re-noise is the mode proposal.
+            # Misfit selection is valid only among denoiser-produced
+            # candidates (all prior-consistent); the re-noise draw is the
+            # mode proposal.
             K = self.num_candidates if (x0y is not None and
                                         self.cand_band[0] <= sigma <= self.cand_band[1]) else 1
             best = None

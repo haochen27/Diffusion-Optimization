@@ -6,7 +6,7 @@ operator:
   device: ${device}
 noise:
   _target_: operators.GaussianNoise
-  sigma: 0.05
+  sigma: 0.05   # quoted on [0,1] Fourier magnitudes (sigma_scale 1)
 data_fidelity:
   _target_: functionals.GaussianLS
   sigma: ${problem.noise.sigma}

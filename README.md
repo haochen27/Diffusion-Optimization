@@ -250,7 +250,8 @@ lm inner costs 48 s/image (jvp/vjp CG inside Gauss-Newton), 96 s at 100
 anneal steps — the one genuinely expensive configuration.
 
 Defaults (50 anneal steps, 98 NFE, ~3-6 s/image on an A10, 5 FFHQ test
-images, sigma=0.05 in [0,1]):
+images; measured BEFORE the sigma_scale convention change, i.e. at effective
+noise std 0.05 in [0,1] — double the current image-domain default of 0.025):
 
 | problem | PSNR | LPIPS | classical reference |
 |---|---|---|---|
@@ -269,11 +270,15 @@ plain gradients, so use `inner._target_=algo.lm.LM` there. The 5-step ODE
 tail below `sigma_bar` is worth ~2.7 dB on phase retrieval
 (`diffusion.num_steps=1` = 50 NFE drops to 21.3); `sde=true` hurts. The
 remaining per-image variance (one image can still miss the mode) is the DAPS
-paper's known failure case — its remedy is best-of-N restarts. Published
-FFHQ DAPS++ numbers are ~2 dB higher across the board because InverseBench
-adds its sigma=0.05 noise in [-1,1] space, i.e. half this repo's noise
-(verified: gaussian_blur 26.0 -> 26.9 dB at `problem.noise.sigma=0.025`;
-phase retrieval stays ~23 — mode-finding-limited, not noise-limited).
+paper's known failure case — its remedy is best-of-N restarts.
+
+Noise convention: config `sigma` is quoted per the standard convention for
+each task (`sigma_scale` maps it into the [0,1] pipeline — see
+`configs/problem/`), so a config `sigma: 0.05` is directly comparable to
+published 0.05 results for both image-domain tasks and phase retrieval. The
+table above predates this change (image-domain rows ran at effective 0.05 =
+double today's default; gaussian_blur is ~26.9 dB under the current
+convention, phase retrieval is unaffected).
 
 **Information matching** (the ICLR2027A principle: the data step must not
 inject error larger than the sigma_t the denoiser removes next): in the
