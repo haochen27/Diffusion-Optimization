@@ -8,12 +8,10 @@ operator:
   device: ${device}
 noise:
   _target_: operators.GaussianNoise
-  sigma: 0.05        # quoted on [-1,1] signals
-  sigma_scale: 0.5   # effective std in [0,1] units = sigma/2
+  sigma: 0.05
 data_fidelity:
   _target_: functionals.GaussianLS
   sigma: ${problem.noise.sigma}
-  sigma_scale: ${problem.noise.sigma_scale}
 data:
   _target_: datasets.FFHQDataset
   root: /groups/showard/hchen27/WACV2026/dataset/test-ffhq

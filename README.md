@@ -273,8 +273,8 @@ remaining per-image variance (one image can still miss the mode) is the DAPS
 paper's known failure case — its remedy is best-of-N restarts.
 
 Noise convention: config `sigma` is quoted per the standard convention for
-each task (`sigma_scale` maps it into the [0,1] pipeline — see
-`configs/problem/`), so a config `sigma: 0.05` is directly comparable to
+each task; `Operator.noise_scale` (a fixed class attribute) maps it into the
+[0,1] pipeline, so a config `sigma: 0.05` is directly comparable to
 published 0.05 results for both image-domain tasks and phase retrieval. The
 table above predates this change (image-domain rows ran at effective 0.05 =
 double today's default; gaussian_blur is ~26.9 dB under the current

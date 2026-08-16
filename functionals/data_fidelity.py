@@ -39,12 +39,11 @@ class DataFidelity(ABC):
 
 
 class GaussianLS(DataFidelity):
-    """D = ||z - y||^2 / (2 sigma^2) — Gaussian negative log-likelihood.
-    Effective sigma = sigma * sigma_scale (see operators.GaussianNoise)."""
+    """D = ||z - y||^2 / (2 sigma^2) — Gaussian negative log-likelihood."""
     has_prox = True
 
-    def __init__(self, sigma=0.05, sigma_scale=1.0):
-        self.sigma = sigma * sigma_scale
+    def __init__(self, sigma=0.05):
+        self.sigma = sigma
 
     def value(self, z, y):
         return ((z - y) ** 2).flatten(1).sum(-1) / (2 * self.sigma ** 2)

@@ -33,6 +33,11 @@ def get_operator(name: str, **kwargs):
 class Operator(ABC):
     is_linear = False
     fft_diagonalizable = False  # True => H = F^-1 diag(m) F (circular convolution)
+    # config sigma is quoted on [-1,1]-range signals for image-domain
+    # operators; noise_scale maps it to this repo's [0,1] pipeline
+    # (effective std = sigma * noise_scale). Override to 1.0 when the
+    # measurement lives on a [0,1]-referenced scale already.
+    noise_scale = 0.5
 
     def __init__(self, device='cpu'):
         self.device = torch.device(device)

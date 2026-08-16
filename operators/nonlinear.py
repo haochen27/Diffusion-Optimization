@@ -16,6 +16,7 @@ class PhaseRetrieval(Operator):
 
     eps keeps abs() differentiable at 0 for gradient-based solvers.
     """
+    noise_scale = 1.0  # sigma is quoted directly on [0,1]-image magnitudes
 
     def __init__(self, oversample=2.0, resolution=256, eps=1e-12, device='cpu'):
         super().__init__(device)

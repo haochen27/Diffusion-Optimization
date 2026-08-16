@@ -37,6 +37,11 @@ def main(cfg):
     op = instantiate(cfg.problem.operator)
     noise = instantiate(cfg.problem.noise)
     fid = instantiate(cfg.problem.data_fidelity)
+    # config sigma is quoted in each operator's standard convention;
+    # op.noise_scale maps it into the [0,1] pipeline (see operators/base.py)
+    for obj in (noise, fid):
+        if hasattr(obj, 'sigma'):
+            obj.sigma = obj.sigma * op.noise_scale
     dataset = instantiate(cfg.problem.data)
     loader = DataLoader(dataset, batch_size=cfg.batch_size, shuffle=False)
     solver = instantiate(cfg.algorithm.method, forward_op=op, data_fidelity=fid)
