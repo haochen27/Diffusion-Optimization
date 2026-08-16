@@ -43,7 +43,8 @@ class DiffOps(Solver):
 
     def __init__(self, forward_op, data_fidelity, inner=None, pretrain='ffhq256',
                  annealing=None, diffusion=None, sigma_bar=1.0, sde=False,
-                 beta=1.0, trust_c=None, alpha_max=1.0, **kwargs):
+                 beta=1.0, trust_c=None, alpha_max=1.0, num_candidates=1,
+                 cand_band=(2.0, 30.0), **kwargs):
         super().__init__(forward_op, data_fidelity, **kwargs)
         self.pretrain = pretrain
         self.sigma_bar = sigma_bar
@@ -57,6 +58,11 @@ class DiffOps(Solver):
         # (beta=0): the clamp replaces the penalty as the coupling.
         self.trust_c = trust_c  # None = off
         self.alpha_max = alpha_max
+        # proposal multiplicity in the mode-decision band (nonconvex operators:
+        # each re-noise->denoise is a stochastic mode proposal; K>1 buys extra
+        # proposals with K denoiser calls at the band levels only)
+        self.num_candidates = num_candidates
+        self.cand_band = tuple(cand_band)
         self.annealing = Scheduler(**OmegaConf.to_container(annealing, resolve=True))
         self.diffusion_cfg = OmegaConf.to_container(diffusion, resolve=True)
         self.inner = instantiate(inner, forward_op=forward_op, data_fidelity=data_fidelity)
@@ -107,6 +113,25 @@ class DiffOps(Solver):
         else:
             self.inner.step_size = 1.0 / (L_data + lam_t)
 
+    def _level(self, y, ut, sigma, net, L_data):
+        """One anneal level: denoise -> anchored inner solve -> trust clamp.
+        Returns (x0y, lam_t, alpha)."""
+        u0hat = self._denoise(net, ut, sigma)
+        anchor = (u0hat + 1.0) * 0.5
+        lam_t = 4.0 * self.beta / sigma ** 2
+        self.inner.reg.anchor = anchor
+        self.inner.reg.mu = lam_t
+        self._set_inner_step(L_data, lam_t)
+        x0y = self.inner.solve(y, x_init=anchor)
+        alpha = 1.0
+        if self.trust_c is not None:
+            delta = x0y - anchor
+            rms = delta.pow(2).mean(dim=(1, 2, 3), keepdim=True).sqrt()
+            a = (self.trust_c * (sigma / 2) / (rms + 1e-12)).clamp(max=self.alpha_max)
+            x0y = anchor + a * delta   # per-sample clamp (batch-correct)
+            alpha = float(a.mean())
+        return x0y, lam_t, alpha
+
     def solve(self, y, x_init=None):
         """x_init is accepted but ignored: the anneal starts from pure noise
         at sigma_max, which annihilates any warm start."""
@@ -122,22 +147,32 @@ class DiffOps(Solver):
         x0y = None
         for step in range(self.annealing.num_steps):
             sigma = float(self.annealing.sigma_steps[step])
-            u0hat = self._denoise(net, ut, sigma)
-            anchor = (u0hat + 1.0) * 0.5
-            lam_t = 4.0 * self.beta / sigma ** 2
-            self.inner.reg.anchor = anchor
-            self.inner.reg.mu = lam_t
-            self._set_inner_step(L_data, lam_t)
-            x0y = self.inner.solve(y, x_init=anchor)
-            alpha = 1.0
-            if self.trust_c is not None:
-                delta = x0y - anchor
-                rms = delta.pow(2).mean(dim=(1, 2, 3), keepdim=True).sqrt()
-                a = (self.trust_c * (sigma / 2) / (rms + 1e-12)).clamp(max=self.alpha_max)
-                x0y = anchor + a * delta   # per-sample clamp (batch-correct)
-                alpha = float(a.mean())
+            # proposal multiplicity: inside the mode-decision band, spend K
+            # denoiser calls on K independent re-noise->denoise->solve
+            # candidates and keep, per sample, the one with the best data fit.
+            # Selection by misfit is safe here (contra prior-free restarts)
+            # because every candidate comes from the denoiser and is therefore
+            # prior-consistent; the stochastic re-noise is the mode proposal.
+            K = self.num_candidates if (x0y is not None and
+                                        self.cand_band[0] <= sigma <= self.cand_band[1]) else 1
+            best = None
+            for k in range(K):
+                utk = ut if k == 0 else (2.0 * x0y - 1.0) + sigma * torch.randn_like(ut)
+                xk, lam_t, alpha = self._level(y, utk, sigma, net, L_data)
+                if K == 1:
+                    best = (xk, lam_t, alpha)
+                    break
+                with torch.no_grad():
+                    mis = (self.op(xk.clamp(0, 1)) - y).pow(2).flatten(1).mean(-1)
+                if best is None:
+                    best = (xk, lam_t, alpha, mis)
+                else:
+                    better = (mis < best[3]).view(-1, 1, 1, 1)
+                    best = (torch.where(better, xk, best[0]), lam_t, alpha,
+                            torch.minimum(mis, best[3]))
+            x0y = best[0]
             sigma_next = float(self.annealing.sigma_steps[step + 1])
             ut = (2.0 * x0y - 1.0) + sigma_next * torch.randn_like(ut)
-            self.log_iter(step, x0y, y, sigma=sigma, lam=lam_t, alpha=alpha)
+            self.log_iter(step, x0y, y, sigma=sigma, lam=best[1], alpha=best[2])
         self.extras['nfe'] = self._nfe
         return self.project(x0y)
