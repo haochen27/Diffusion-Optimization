@@ -44,7 +44,8 @@ class DiffOps(Solver):
     def __init__(self, forward_op, data_fidelity, inner=None, pretrain='ffhq256',
                  annealing=None, diffusion=None, sigma_bar=1.0, sde=False,
                  beta=1.0, trust_c=None, alpha_max=1.0, num_candidates=1,
-                 cand_band=(2.0, 30.0), **kwargs):
+                 cand_band=(2.0, 30.0), inner_tail=None, tail_sigma=0.0,
+                 **kwargs):
         super().__init__(forward_op, data_fidelity, **kwargs)
         self.pretrain = pretrain
         self.sigma_bar = sigma_bar
@@ -72,11 +73,25 @@ class DiffOps(Solver):
         self.inner.lam = 1.0
         # step_size configured null => this solver tracks 1/(L + lam_t)
         self._auto_step = getattr(self.inner, 'step_size', False) is None
+        # optional second inner for sigma <= tail_sigma: on nonconvex operators
+        # the mode is decided in a mid-sigma band and frozen below it, so an
+        # escape-capable inner (dr) can hand off to a sharp refiner (gd/lm)
+        # once escape no longer matters — fixes DR's soft/blurred finishes
+        self.inner_tail = None
+        self.tail_sigma = tail_sigma
+        if inner_tail is not None:
+            self.inner_tail = instantiate(inner_tail, forward_op=forward_op,
+                                          data_fidelity=data_fidelity)
+            self.inner_tail.reg = Anchored(base=self.inner_tail.reg,
+                                           lam_r=self.inner_tail.lam)
+            self.inner_tail.lam = 1.0
         self._net = None
         self.extras = {}
 
     def check_compat(self):
         self.inner.check_compat()
+        if self.inner_tail is not None:
+            self.inner_tail.check_compat()
         pre = OmegaConf.load(PRETRAIN_DIR / f'{self.pretrain}.yaml')
         res = getattr(self.op, 'in_shape', (3, 256, 256))[-1]
         if res != pre.model.img_resolution:
@@ -119,10 +134,13 @@ class DiffOps(Solver):
         u0hat = self._denoise(net, ut, sigma)
         anchor = (u0hat + 1.0) * 0.5
         lam_t = 4.0 * self.beta / sigma ** 2
-        self.inner.reg.anchor = anchor
-        self.inner.reg.mu = lam_t
-        self._set_inner_step(L_data, lam_t)
-        x0y = self.inner.solve(y, x_init=anchor)
+        inn = (self.inner_tail if (self.inner_tail is not None
+                                   and sigma <= self.tail_sigma) else self.inner)
+        inn.reg.anchor = anchor
+        inn.reg.mu = lam_t
+        if inn is self.inner:
+            self._set_inner_step(L_data, lam_t)
+        x0y = inn.solve(y, x_init=anchor)
         alpha = 1.0
         if self.trust_c is not None:
             delta = x0y - anchor
