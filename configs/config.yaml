@@ -8,6 +8,7 @@ defaults:
 seed: 0
 exp_name: default
 device: cpu
+batch_size: 1   # images solved jointly; measurements stay per-image seeded
 inference: true
 save_history: true
 exp_root: exps

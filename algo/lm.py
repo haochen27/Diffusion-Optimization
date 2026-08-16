@@ -36,8 +36,10 @@ class LM(Solver):
 
     def _run(self, x, y):
         s2 = self.fid.sigma ** 2
-        mu = self.mu_init
-        f = self.objective(x, y).sum()
+        # everything per-sample so batched images never couple: mu, the
+        # accept/reject test, and the tracked objective are all (B,)-shaped
+        mu = torch.full((x.shape[0], 1, 1, 1), self.mu_init, device=x.device)
+        f = self.objective(x, y)                                  # (B,)
         # affine-quadratic regularizers (e.g. Anchored): grad(d) = A d + g0;
         # the Hessian matvec must use only the linear part
         g0 = self.reg.grad(torch.zeros_like(x)) if self.lam else None
@@ -55,13 +57,14 @@ class LM(Solver):
 
             delta = cg_solve(matvec, -g, n_iter=self.inner_iters)
             x_try = self.project(x + delta)
-            f_try = self.objective(x_try, y).sum()
-            if f_try < f:
-                x, f = x_try, f_try
-                mu = max(mu * self.mu_down, 1e-10)
-            else:
-                mu = min(mu * self.mu_up, 1e10)
-            self.log_iter(k, x, y, mu=mu)
+            f_try = self.objective(x_try, y)                      # (B,)
+            acc = f_try < f
+            m = acc.view(-1, 1, 1, 1)
+            x = torch.where(m, x_try, x)
+            f = torch.where(acc, f_try, f)
+            mu = torch.where(m, (mu * self.mu_down).clamp(min=1e-10),
+                             (mu * self.mu_up).clamp(max=1e10))
+            self.log_iter(k, x, y, mu=float(mu.mean()))
         return x, f
 
     def _init(self, y, restart):
@@ -73,10 +76,14 @@ class LM(Solver):
         return self.project(x0 + self.restart_noise * torch.randn_like(x0))
 
     def solve(self, y, x_init=None):
-        best_x, best_f = None, float('inf')
+        best_x, best_f = None, None
         for i in range(max(1, self.num_restarts)):
             x = x_init.clone() if (x_init is not None and i == 0) else self._init(y, i)
             x, f = self._run(x, y)
-            if f < best_f:
+            if best_x is None:
                 best_x, best_f = x, f
+            else:  # per-sample best-of-restarts
+                better = f < best_f
+                best_x = torch.where(better.view(-1, 1, 1, 1), x, best_x)
+                best_f = torch.where(better, f, best_f)
         return best_x

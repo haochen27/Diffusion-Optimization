@@ -132,9 +132,10 @@ class DiffOps(Solver):
             alpha = 1.0
             if self.trust_c is not None:
                 delta = x0y - anchor
-                rms = delta.pow(2).mean().sqrt().item()
-                alpha = min(self.alpha_max, self.trust_c * (sigma / 2) / (rms + 1e-12))
-                x0y = anchor + alpha * delta
+                rms = delta.pow(2).mean(dim=(1, 2, 3), keepdim=True).sqrt()
+                a = (self.trust_c * (sigma / 2) / (rms + 1e-12)).clamp(max=self.alpha_max)
+                x0y = anchor + a * delta   # per-sample clamp (batch-correct)
+                alpha = float(a.mean())
             sigma_next = float(self.annealing.sigma_steps[step + 1])
             ut = (2.0 * x0y - 1.0) + sigma_next * torch.randn_like(ut)
             self.log_iter(step, x0y, y, sigma=sigma, lam=lam_t, alpha=alpha)

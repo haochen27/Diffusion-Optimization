@@ -35,7 +35,7 @@ def main(cfg):
     noise = instantiate(cfg.problem.noise)
     fid = instantiate(cfg.problem.data_fidelity)
     dataset = instantiate(cfg.problem.data)
-    loader = DataLoader(dataset, batch_size=1, shuffle=False)
+    loader = DataLoader(dataset, batch_size=cfg.batch_size, shuffle=False)
     solver = instantiate(cfg.algorithm.method, forward_op=op, data_fidelity=fid)
     evaluator = instantiate(cfg.problem.evaluator, forward_op=op)
 
@@ -54,40 +54,66 @@ def main(cfg):
 
     per_image = {}
     for batch in loader:
-        img_id = batch['id'][0]
-        target = batch['target'].to(device)
-        result_path = exp_dir / f'result_{img_id}.pt'
+        ids = list(batch['id'])
+        targets = batch['target'].to(device)
+        results = {}
+        todo = []
+        for i, img_id in enumerate(ids):
+            if (exp_dir / f'result_{img_id}.pt').exists():
+                results[img_id] = torch.load(exp_dir / f'result_{img_id}.pt',
+                                             map_location=device, weights_only=False)
+                logger.info(f"[{img_id}] loaded existing result")
+            else:
+                todo.append(i)
 
-        if result_path.exists():
-            result = torch.load(result_path, map_location=device, weights_only=False)
-            logger.info(f"[{img_id}] loaded existing result")
-        elif cfg.inference:
-            gen = torch.Generator(device='cpu').manual_seed(cfg.seed * 10000 + int(img_id))
-            with torch.no_grad():
-                y = noise.sample(op(target), generator=gen)
+        if todo and cfg.inference:
+            # measurements stay bit-identical to batch_size=1: one CPU
+            # generator per image, seeded exactly as before
+            ys = []
+            for i in todo:
+                gen = torch.Generator(device='cpu').manual_seed(
+                    cfg.seed * 10000 + int(ids[i]))
+                with torch.no_grad():
+                    ys.append(noise.sample(op(targets[i:i + 1]), generator=gen))
+            y = torch.cat(ys, dim=0)
             solver.history.clear()
             t0 = time.time()
             recon = solver.solve(y)
-            elapsed = time.time() - t0
-            result = {
-                'observation': y.cpu(), 'recon': recon.detach().cpu(),
-                'target': target.cpu(), 'inference_time': elapsed,
-                'history': dict(solver.history) if cfg.save_history else None,
-            }
-            result.update(getattr(solver, 'extras', {}))
-            torch.save(result, result_path)
-            logger.info(f"[{img_id}] solved in {elapsed:.1f}s")
-        else:
-            logger.info(f"[{img_id}] no result and inference=false; skipping")
-            continue
+            elapsed = (time.time() - t0) / len(todo)
+            extras = getattr(solver, 'extras', {})
+            for j, i in enumerate(todo):
+                img_id = ids[i]
+                result = {
+                    'observation': ys[j].cpu(), 'recon': recon[j:j + 1].detach().cpu(),
+                    'target': targets[i:i + 1].cpu(), 'inference_time': elapsed,
+                    'history': dict(solver.history)
+                    if (cfg.save_history and len(todo) == 1) else None,
+                }
+                if len(todo) == 1:
+                    result.update(extras)
+                else:  # batched: keep only scalar extras (e.g. nfe)
+                    result.update({k: v for k, v in extras.items()
+                                   if not torch.is_tensor(v)})
+                torch.save(result, exp_dir / f'result_{img_id}.pt')
+                results[img_id] = result
+            done = ",".join(ids[i] for i in todo)
+            logger.info(f"[{done}] solved in {elapsed * len(todo):.1f}s "
+                        f"({elapsed:.1f}s/img)")
+        elif todo:
+            for i in todo:
+                logger.info(f"[{ids[i]}] no result and inference=false; skipping")
 
-        save_compare_png(exp_dir / f'compare_{img_id}.png', result['observation'],
-                         result['recon'], result['target'], op_name=op.name)
-        m = evaluator(pred=result['recon'].to(device), target=result['target'].to(device),
-                      observation=result['observation'].to(device))
-        m['time'] = result.get('inference_time', float('nan'))
-        per_image[img_id] = m
-        logger.info(f"[{img_id}] " + " ".join(f"{k}={v:.4f}" for k, v in m.items()))
+        for img_id in ids:
+            if img_id not in results:
+                continue
+            result = results[img_id]
+            save_compare_png(exp_dir / f'compare_{img_id}.png', result['observation'],
+                             result['recon'], result['target'], op_name=op.name)
+            m = evaluator(pred=result['recon'].to(device), target=result['target'].to(device),
+                          observation=result['observation'].to(device))
+            m['time'] = result.get('inference_time', float('nan'))
+            per_image[img_id] = m
+            logger.info(f"[{img_id}] " + " ".join(f"{k}={v:.4f}" for k, v in m.items()))
 
     if per_image:
         aggregate = evaluator.compute()
