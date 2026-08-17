@@ -4,6 +4,7 @@ __pycache__/
 
 # experiment results (regenerable; kept on disk, not in git)
 exps/
+exps_100/
 
 # literature notes (reference only, not in git)
 ref/
