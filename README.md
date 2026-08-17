@@ -296,7 +296,7 @@ conditioning needs, validated across all seven FFHQ tasks:
 | inpainting | 26.00 | 25.93 | 25.93 | `n=1` (mask rows disjoint) |
 | hdr | 23.40 | 23.79 | 23.85 | `n=5` |
 | nonlinear_blur | 21.49 | 22.61 | 22.58 | `n=5` (2.5x faster) |
-| phase_retrieval | 11.96 | 14.84 | 23.27 | `lm n=20 trust_c=1` -> 23.52 (nonconvex) |
+| phase_retrieval | 11.96 | 14.84 | 23.27 | `lm n=20` (nonconvex: needs a real inner loop) |
 
 So "one application per cycle" holds for 4/7 problems once the application is
 the right one: a single penalized gradient step where operator rows are
@@ -305,12 +305,12 @@ two FFTs) for circular convolutions — same mechanics, the penalty carries the
 sigma-adaptivity. Smooth nonlinear operators need ~5 backtracked steps, and
 only nonconvex phase retrieval needs a real inner loop (one Gauss-Newton
 linearization per cycle cannot extract the recoverable information).
-`trust_c` adds the displacement clamp
-`alpha = min(alpha_max, c*sigma_t/2 / RMS(x0y - x0hat))` on top: it never
-engages on penalized Gaussian steps (alpha = 1 throughout, confirming the
-penalty is the damping), mildly helps nonconvex GN as a guard (phase
-retrieval 23.3 -> 23.5 with lower variance), and is the mechanism for
-penalty-free multiplicative updates (Poisson RL, per the paper). A pure-data
+An explicit sigma-matched displacement clamp
+(`alpha = min(1, c*sigma_t/2 / RMS(x0y - x0hat))`) was tried on top and
+removed: it never engages, because the anchor penalty already holds the
+displacement well inside the trust radius (`RMS/sigma_t ~ 0.045` at every
+tuned optimum, so `alpha = 1` throughout, including on nonconvex phase
+retrieval). The penalty is the damping. A pure-data
 1-step loop without the penalty (`beta=0`) overfits cumulatively
 (down_sampling misfit 0.009 << the 0.05 noise floor) even though each single
 displacement respects the bound — keep the penalty on for Gaussian data.

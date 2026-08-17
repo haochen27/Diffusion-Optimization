@@ -43,7 +43,7 @@ class DiffOps(Solver):
 
     def __init__(self, forward_op, data_fidelity, inner=None, pretrain='ffhq256',
                  annealing=None, diffusion=None, sigma_bar=1.0, sde=False,
-                 beta=1.0, trust_c=None, alpha_max=1.0, num_candidates=1,
+                 beta=1.0, num_candidates=1,
                  cand_band=(2.0, 30.0), inner_tail=None, tail_sigma=0.0,
                  **kwargs):
         super().__init__(forward_op, data_fidelity, **kwargs)
@@ -51,14 +51,6 @@ class DiffOps(Solver):
         self.sigma_bar = sigma_bar
         self.sde = sde
         self.beta = beta
-        # sigma-matched trust region (information matching): the data step must
-        # not inject error larger than the noise the denoiser removes next, so
-        # the inner displacement is relaxed to alpha = min(alpha_max,
-        # c * sigma_t/2 / RMS(x0y - x0hat)) (sigma_t/2 = repo-space noise
-        # scale). With it, one inner iteration is canonical and lam_t optional
-        # (beta=0): the clamp replaces the penalty as the coupling.
-        self.trust_c = trust_c  # None = off
-        self.alpha_max = alpha_max
         # proposal multiplicity in the mode-decision band (nonconvex operators:
         # each re-noise->denoise is a stochastic mode proposal; K>1 buys extra
         # proposals with K denoiser calls at the band levels only)
@@ -129,8 +121,8 @@ class DiffOps(Solver):
             self.inner.step_size = 1.0 / (L_data + lam_t)
 
     def _level(self, y, ut, sigma, net, L_data):
-        """One anneal level: denoise -> anchored inner solve -> trust clamp.
-        Returns (x0y, lam_t, alpha)."""
+        """One anneal level: denoise -> anchored inner solve.
+        Returns (x0y, lam_t)."""
         u0hat = self._denoise(net, ut, sigma)
         # clamp the prior->image conversion: denoiser overshoot outside [0,1]
         # would start the inner where saturating operators (hdr) have zero
@@ -143,15 +135,7 @@ class DiffOps(Solver):
         inn.reg.mu = lam_t
         if inn is self.inner:
             self._set_inner_step(L_data, lam_t)
-        x0y = inn.solve(y, x_init=anchor)
-        alpha = 1.0
-        if self.trust_c is not None:
-            delta = x0y - anchor
-            rms = delta.pow(2).mean(dim=(1, 2, 3), keepdim=True).sqrt()
-            a = (self.trust_c * (sigma / 2) / (rms + 1e-12)).clamp(max=self.alpha_max)
-            x0y = anchor + a * delta   # per-sample clamp (batch-correct)
-            alpha = float(a.mean())
-        return x0y, lam_t, alpha
+        return inn.solve(y, x_init=anchor), lam_t
 
     def solve(self, y, x_init=None):
         """x_init is accepted but ignored: the anneal starts from pure noise
@@ -179,21 +163,21 @@ class DiffOps(Solver):
             best = None
             for k in range(K):
                 utk = ut if k == 0 else (2.0 * x0y - 1.0) + sigma * torch.randn_like(ut)
-                xk, lam_t, alpha = self._level(y, utk, sigma, net, L_data)
+                xk, lam_t = self._level(y, utk, sigma, net, L_data)
                 if K == 1:
-                    best = (xk, lam_t, alpha)
+                    best = (xk, lam_t)
                     break
                 with torch.no_grad():
                     mis = (self.op(xk.clamp(0, 1)) - y).pow(2).flatten(1).mean(-1)
                 if best is None:
-                    best = (xk, lam_t, alpha, mis)
+                    best = (xk, lam_t, mis)
                 else:
-                    better = (mis < best[3]).view(-1, 1, 1, 1)
-                    best = (torch.where(better, xk, best[0]), lam_t, alpha,
-                            torch.minimum(mis, best[3]))
+                    better = (mis < best[2]).view(-1, 1, 1, 1)
+                    best = (torch.where(better, xk, best[0]), lam_t,
+                            torch.minimum(mis, best[2]))
             x0y = best[0]
             sigma_next = float(self.annealing.sigma_steps[step + 1])
             ut = (2.0 * x0y - 1.0) + sigma_next * torch.randn_like(ut)
-            self.log_iter(step, x0y, y, sigma=sigma, lam=best[1], alpha=best[2])
+            self.log_iter(step, x0y, y, sigma=sigma, lam=best[1])
         self.extras['nfe'] = self._nfe
         return self.project(x0y)
