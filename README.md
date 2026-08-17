@@ -171,6 +171,7 @@ sampler preset).
 | config | domain | wrapper + backbone | res x ch | trained-space normalization |
 |---|---|---|---|---|
 | `ffhq256` | FFHQ faces | VPPrecond + ADM | 256x3 | **[-1, 1]** (DDPM convention; repo images are [0, 1]) |
+| `celebahq256_rf` | CelebA-HQ faces | RectifiedFlowPrecond + NCSN++ (**flow matching**: velocity field mapped to the net(x, sigma) denoiser interface via t = 1/(1+sigma)) | 256x3 | **[-1, 1]** (`bash download.sh` fetches + converts the ckpt into `checkpoints/`) |
 | `navier_stokes` | NS vorticity | EDMPrecond + DhariwalUNet | 128x1 | std 5.0 |
 | `fwi` | seismic velocity | EDMPrecond + DhariwalUNet | 128x1 | mean 3000, std 500 |
 | `inv_scatter` | permittivity | EDMPrecond + DhariwalUNet | 128x1 | mean 0.5, std 0.25 |

@@ -1,0 +1,21 @@
+# Rectified-flow prior on CelebA-HQ faces (gnobitab/RectifiedFlow ckpt,
+# converted by scripts/convert_rf_ckpt.py). Trained space is [-1, 1] like
+# ffhq256 — DiffOps images are [0, 1]; conditional solvers convert at the
+# boundary. Flow-matching family: the wrapper maps the velocity field to
+# the net(x, sigma) denoiser interface (see models/rectified_flow.py).
+name: celebahq256_rf
+ckpt: /groups/showard/hchen27/DiffOps/checkpoints/celebahq256_rf.pt
+model:
+  _target_: models.rectified_flow.RectifiedFlowPrecond
+  img_resolution: 256
+  img_channels: 3
+  sigma_min: 0.01
+  sigma_max: 100.0
+sampler:
+  num_steps: 200
+  schedule: linear
+  timestep: poly-7
+  scaling: none
+  sigma_max: 100.0
+  sigma_min: 0.01
+  sde: false

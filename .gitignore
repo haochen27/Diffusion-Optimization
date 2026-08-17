@@ -21,3 +21,6 @@ scripts/job_*.sh
 
 # UGE job stdout
 *.o[0-9]*
+
+# flow-prior checkpoints (bash download.sh restores)
+checkpoints/
