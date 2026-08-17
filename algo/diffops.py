@@ -132,7 +132,10 @@ class DiffOps(Solver):
         """One anneal level: denoise -> anchored inner solve -> trust clamp.
         Returns (x0y, lam_t, alpha)."""
         u0hat = self._denoise(net, ut, sigma)
-        anchor = (u0hat + 1.0) * 0.5
+        # clamp the prior->image conversion: denoiser overshoot outside [0,1]
+        # would start the inner where saturating operators (hdr) have zero
+        # gradient, stranding unconstrained inners there
+        anchor = ((u0hat + 1.0) * 0.5).clamp(0.0, 1.0)
         lam_t = 4.0 * self.beta / sigma ** 2
         inn = (self.inner_tail if (self.inner_tail is not None
                                    and sigma <= self.tail_sigma) else self.inner)
