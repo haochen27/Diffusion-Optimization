@@ -3,8 +3,8 @@ __pycache__/
 *.pyc
 
 # experiment results (regenerable; kept on disk, not in git)
-exps/
-exps_100/
+# exps/ (B98), exps_a2/ (B50), exps_100/ (B192) and any future benchmark tree
+exps*/
 
 # literature notes (reference only, not in git)
 ref/
