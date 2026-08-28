@@ -9,7 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import torch
 
-from functionals import Anchored, GaussianLS, PoissonNLL, Tikhonov, TV, grad2d, div2d
+from functionals import (Anchored, GaussianLS, MixedPGLS, MixedPGLSSigned,
+                         PoissonNLL, PoissonNLLSigned, Tikhonov, TV, grad2d,
+                         div2d)
 from operators import DownSampling, GaussianBlur, Inpainting, MotionBlur
 from utils.linops import power_iteration
 
@@ -107,6 +109,35 @@ def main():
         mask = u > 1e-7
         rel = resid[mask].norm().item() / (fid.grad(u, y)[mask].norm().item() + 1e-9)
         check(f"{type(fid).__name__}.prox optimality", rel, 1e-3)
+
+    # signed ([-1,1] DPS convention) Poisson fidelity: grad vs autograd and
+    # prox optimality on signed tensors
+    fid = PoissonNLLSigned(rate=0.392)
+    zs = (torch.rand(2, 1, 32, 32) * 1.8 - 0.9)
+    ys = (torch.rand_like(zs) * 2.0 - 1.0)
+    zs_ = zs.clone().requires_grad_(True)
+    fid.value(zs_, ys).sum().backward()
+    rel = (fid.grad(zs, ys) - zs_.grad).norm().item() / zs_.grad.norm().item()
+    check("PoissonNLLSigned.grad vs autograd", rel, 1e-5)
+    u = fid.prox(zs, ys, 0.3)
+    resid = (u - zs) / 0.3 + fid.grad(u, ys)
+    mask = u > -1.0 + 1e-6
+    rel = resid[mask].norm().item() / (fid.grad(u, ys)[mask].norm().item() + 1e-9)
+    check("PoissonNLLSigned.prox optimality", rel, 1e-3)
+
+    # mixed Poisson-Gaussian (Gaussian approximation, data-fixed weights):
+    # grad vs autograd + exact prox optimality, both conventions
+    for fid, zz, yy in ((MixedPGLS(100.0, 0.01), z, y),
+                        (MixedPGLSSigned(0.392, 0.01), zs, ys)):
+        name = type(fid).__name__
+        z_ = zz.clone().requires_grad_(True)
+        fid.value(z_, yy).sum().backward()
+        rel = (fid.grad(zz, yy) - z_.grad).norm().item() / z_.grad.norm().item()
+        check(f"{name}.grad vs autograd", rel, 1e-5)
+        u = fid.prox(zz, yy, 0.3)
+        resid = (u - zz) / 0.3 + fid.grad(u, yy)
+        rel = resid.norm().item() / (fid.grad(u, yy).norm().item() + 1e-9)
+        check(f"{name}.prox optimality", rel, 1e-4)
 
     # Tikhonov(gradient) prox solves (I + tau L^T L) u = x
     reg = Tikhonov(mode='gradient')

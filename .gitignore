@@ -16,8 +16,9 @@ operators/bkse/experiments/pretrained/
 outputs/
 .hydra/
 
-# cluster job-submission scripts (site-specific, keep local)
-scripts/job_*.sh
+# cluster/site-specific scripts: only the generic sweep entrypoint is tracked
+scripts/*
+!scripts/run_all.sh
 
 # UGE job stdout
 *.o[0-9]*
