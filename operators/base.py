@@ -38,13 +38,22 @@ class Operator(ABC):
     # (effective std = sigma * noise_scale). Override to 1.0 when the
     # measurement lives on a [0,1]-referenced scale already.
     noise_scale = 0.5
+    # pipeline-space box for the 'box' constraint and init clamps;
+    # None = unconstrained (mean/std-normalized science fields)
+    x_range = (0.0, 1.0)
+    autograd = True       # False => __call__ is not autograd-traceable; solvers go through vjp
+    cheap_forward = True  # False => evaluators skip the per-image data-misfit forward call
 
-    def __init__(self, device='cpu'):
+    def __init__(self, device='cpu', noise_scale=None, x_range='default'):
         self.device = torch.device(device)
+        if noise_scale is not None:
+            self.noise_scale = noise_scale
+        if x_range != 'default':
+            self.x_range = None if x_range is None else tuple(x_range)
 
     @abstractmethod
     def __call__(self, x):
-        """Apply the (noiseless) forward map H(x), x in [0, 1]."""
+        """Apply the (noiseless) forward map H(x), x in pipeline space."""
 
     def vjp(self, x, v):
         """J(x)^T v via autograd. Exact for any differentiable H."""
@@ -62,16 +71,30 @@ class LinearOperator(Operator):
     is_linear = True
     # image-space shape (C, H, W); required by the default (vjp-based) adjoint
     in_shape = None
+    # affine offset: H(x) = A x + bias (None = purely linear). `adjoint`/`gram`
+    # always refer to the linear part A; least-squares targets go through
+    # `debias`/`adjoint_data` so normal equations stay correct.
+    bias = None
 
     def adjoint(self, y):
-        """H^T y. Default: vjp at zeros (Jacobian of a linear map is constant).
+        """A^T y. Default: vjp at zeros (Jacobian of a linear map is constant).
         Subclasses override with analytic versions where cheap."""
-        x0 = torch.zeros((y.shape[0], *self.in_shape), device=y.device, dtype=y.dtype)
+        dtype = y.real.dtype if y.is_complex() else y.dtype
+        x0 = torch.zeros((y.shape[0], *self.in_shape), device=y.device, dtype=dtype)
         return self.vjp(x0, y)
 
+    def debias(self, y):
+        """Remove the affine offset from a measurement-space tensor."""
+        return y if self.bias is None else y - self.bias
+
+    def adjoint_data(self, y):
+        """A^T (y - bias): the normal-equation right-hand side for a
+        least-squares fit of H(x) = A x + bias against data y."""
+        return self.adjoint(self.debias(y))
+
     def gram(self, x):
-        """H^T H x."""
-        return self.adjoint(self(x))
+        """A^T A x."""
+        return self.adjoint(self.debias(self(x)))
 
     def kernel_fft(self):
         """Forward frequency multiplier m with H x = IFFT2(m * FFT2(x)).

@@ -1,0 +1,31 @@
+# Inverse scattering, linearized Born model (InverseBench inverse-scatter-linear):
+# 20 transmitters x 360 receivers on a ring, complex scattered fields as
+# view_as_real (B, 20, 360, 2). sigma is the per-component thermal std on the
+# complex visibilities (InverseBench sigma_noise 1e-4). Affine in pipeline x
+# (bias = H(0)); solvers use adjoint_data/debias. Prior: pretrain=inv_scatter.
+name: inv_scatter
+operator:
+  _target_: operators.InverseScattering
+  resolution: 128
+  wave: 6
+  num_rec: 360
+  num_trans: 20
+  sensor_radius: 1.6
+  device: ${device}
+noise:
+  _target_: operators.GaussianNoise
+  sigma: 1.0e-4
+data_fidelity:
+  _target_: functionals.GaussianLS
+  sigma: ${problem.noise.sigma}
+data:
+  _target_: datasets.LMDBDataset
+  root: /groups/showard/hchen27/InverseBench/datasets/inv-scatter-test
+  num_images: 10
+  resolution: 128
+  mean: 0.5
+  std: 0.25
+evaluator:
+  _target_: eval.FieldEvaluator
+  shift: 0.5
+  scale: 0.25   # PSNR remap: normalized permittivity ~[-2,2] -> [0,1]

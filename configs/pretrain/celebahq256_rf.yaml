@@ -19,3 +19,4 @@ sampler:
   sigma_max: 100.0
   sigma_min: 0.01
   sde: false
+space: {shift: 0.5, scale: 0.5, box: [0.0, 1.0]}  # prior [-1,1] -> pipeline [0,1]

@@ -1,0 +1,32 @@
+# Navier-Stokes initial-vorticity recovery (InverseBench navier-stokes-ds2):
+# observe the vorticity at t=1 (Re 200, fixed forcing), downsampled x2.
+# Pipeline x = w/10 (prior space, std 5); measurement is noiseless in
+# InverseBench, so the fidelity sigma is a literal LS scaling (NOT tied to
+# noise.sigma — 1/0^2 would blow up). Recommended inners: eki (forward-only)
+# or gd (autograd through the PDE steps; memory-heavy). Prior: pretrain=navier_stokes.
+name: navier_stokes
+operator:
+  _target_: operators.NavierStokes
+  resolution: 128
+  forward_time: 1.0
+  Re: 200.0
+  downsample_factor: 2
+  adaptive: true
+  device: ${device}
+noise:
+  _target_: operators.GaussianNoise
+  sigma: 0.0
+data_fidelity:
+  _target_: functionals.GaussianLS
+  sigma: 1.0
+data:
+  _target_: datasets.LMDBDataset
+  root: /groups/showard/hchen27/InverseBench/datasets/navier-stokes-test/Re200.0-t5.0
+  num_images: 10
+  resolution: 128
+  mean: 0.0
+  std: 5.0
+evaluator:
+  _target_: eval.FieldEvaluator   # rel_l2 is the primary metric (as in InverseBench)
+  shift: 0.5
+  scale: 0.333   # PSNR remap: pipeline vorticity ~[-1.5,1.5] -> [0,1]

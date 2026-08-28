@@ -29,7 +29,7 @@ class CG(Solver):
 
     def solve(self, y, x_init=None):
         s2 = self.fid.sigma ** 2
-        b = self.op.adjoint(y) / s2
+        b = self.op.adjoint_data(y) / s2
         # affine-quadratic regularizers (e.g. Anchored): grad(x) = A x + g0;
         # keep the linear part in the operator and move g0 to the RHS
         g0 = self.reg.grad(torch.zeros_like(b)) if self.lam else None

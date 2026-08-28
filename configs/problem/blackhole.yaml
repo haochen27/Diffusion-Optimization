@@ -1,0 +1,35 @@
+# Black-hole (EHT) imaging: dense-visibility forward from a SYNTHESIZED
+# EHT2017 observation of M87 (run `python scripts/setup_blackhole.py` once
+# to build checkpoints/blackhole/bh_setup.pt — the InverseBench reference
+# obs.uvfits is not on this filesystem, so results are self-consistent but
+# not InverseBench-comparable). Pipeline x in [-1,1] (per-image max-norm);
+# y = complex visibilities + total flux as view_as_real (B, 832, 2) with
+# per-visibility thermal noise. The fidelity is the weighted closure chi^2
+# (amp w=0, closure phase w=1, log closure amp w=1, flux w=0.5) — closure
+# quantities are phase-blind, so gradient solvers (gd/lbfgs) apply; prox
+# and linear solvers skip. Prior: pretrain=blackhole.
+name: blackhole
+operator:
+  _target_: operators.BlackHoleImaging
+  setup_path: checkpoints/blackhole/bh_setup.pt
+  device: ${device}
+noise:
+  _target_: operators.HeteroGaussianNoise
+  setup_path: ${problem.operator.setup_path}
+data_fidelity:
+  _target_: functionals.BlackHoleChi2
+  setup_path: ${problem.operator.setup_path}
+  w_amp: 0.0
+  w_cp: 1.0
+  w_camp: 1.0
+  w_flux: 0.5
+data:
+  _target_: datasets.BlackHoleDataset
+  root: /groups/showard/hchen27/InverseBench/datasets/blackhole_test
+  num_images: 10
+  resolution: 64
+evaluator:
+  _target_: eval.FieldEvaluator   # PSNR on [-1,1]->[0,1]; InverseBench's
+  shift: 0.5                      # beam-blurred chi^2 evaluator is not ported
+  scale: 0.5
+  with_ssim: true

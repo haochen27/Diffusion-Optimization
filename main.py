@@ -68,6 +68,12 @@ def main(cfg):
     for batch in loader:
         ids = list(batch['id'])
         targets = batch['target'].to(device)
+        if hasattr(op, 'set_sample'):
+            # per-sample operator state (e.g. MRI coil maps); must be set
+            # before measuring, solving, and evaluating this batch
+            assert cfg.batch_size == 1, \
+                f"{op.name} carries per-sample state; run with batch_size=1"
+            op.set_sample(batch)
         results = {}
         todo = []
         for i, img_id in enumerate(ids):
@@ -86,7 +92,10 @@ def main(cfg):
                 gen = torch.Generator(device='cpu').manual_seed(
                     cfg.seed * 10000 + int(ids[i]))
                 with torch.no_grad():
-                    ys.append(noise.sample(op(targets[i:i + 1]), generator=gen))
+                    if getattr(op, 'measurement', 'simulate') == 'stored':
+                        ys.append(op.stored_y())  # real measured data, no synthesis
+                    else:
+                        ys.append(noise.sample(op(targets[i:i + 1]), generator=gen))
             y = torch.cat(ys, dim=0)
             solver.history.clear()
             t0 = time.time()

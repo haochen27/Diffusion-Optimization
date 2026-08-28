@@ -29,7 +29,16 @@ class DataFidelity(ABC):
         return self.value(op(x), y)
 
     def grad_x(self, op, x, y, return_value=False):
-        """d/dx D(y, H(x)) in one autograd pass (works for nonlinear H)."""
+        """d/dx D(y, H(x)) in one autograd pass (works for nonlinear H).
+        Operators that are not autograd-traceable (op.autograd = False, e.g.
+        an external PDE solver) go through their explicit vjp instead."""
+        if not getattr(op, 'autograd', True):
+            with torch.no_grad():
+                z = op(x)
+                val = self.value(z, y).sum()
+                gz = self.grad(z, y)
+            g = op.vjp(x, gz)
+            return (g, val) if return_value else g
         x_ = x.detach().requires_grad_(True)
         val = self.value(op(x_), y).sum()
         g = torch.autograd.grad(val, x_)[0]

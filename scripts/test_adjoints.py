@@ -24,13 +24,38 @@ def check(name, val, tol):
         FAILED.append(name)
 
 
-def dot_test(op, name):
-    x = torch.rand(2, 3, 256, 256)
-    u = torch.randn_like(op(x))
-    lhs = (op(x) * u).sum()
+def dot_test(op, name, tol=1e-5):
+    """<A x, u> == <x, A^T u> on the linear part (H(x) - H(0) for affine H).
+    All operators emit real tensors (complex measurements as view_as_real),
+    so the inner products stay real."""
+    shape = getattr(op, 'in_shape', None) or (3, 256, 256)
+    x = torch.rand(2, *shape)
+    Hx = op.debias(op(x))
+    u = torch.randn_like(Hx)
+    lhs = (Hx * u).sum()
     rhs = (x * op.adjoint(u)).sum()
-    rel = (lhs - rhs).abs().item() / (op(x).norm() * u.norm()).item()
-    check(f"adjoint dot-test {name}", rel, 1e-5)
+    rel = (lhs - rhs).abs().item() / (Hx.norm() * u.norm()).item()
+    check(f"adjoint dot-test {name}", rel, tol)
+
+
+def vjp_jvp_test(op, name, tol=1e-4):
+    """Nonlinear operators: <J v, u> == <v, J^T u>, and vjp vs a central
+    finite difference of <H(x), u> along v."""
+    shape = getattr(op, 'in_shape', None) or (3, 256, 256)
+    x = torch.rand(1, *shape)
+    v = torch.randn_like(x)
+    u = torch.randn_like(op(x))
+    rhs = (v * op.vjp(x, u)).sum()
+    try:
+        lhs = (op.jvp(x, v) * u).sum()
+        rel = (lhs - rhs).abs().item() / (rhs.abs().item() + 1e-12)
+        check(f"vjp/jvp consistency {name}", rel, tol)
+    except NotImplementedError:
+        print(f"SKIP  vjp/jvp consistency {name}: jvp unsupported")
+    eps = 1e-3
+    fd = ((op(x + eps * v) * u).sum() - (op(x - eps * v) * u).sum()) / (2 * eps)
+    rel = (fd - rhs).abs().item() / (rhs.abs().item() + 1e-12)
+    check(f"vjp vs finite difference {name}", rel, 1e-2)
 
 
 def main():

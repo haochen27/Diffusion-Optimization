@@ -90,7 +90,11 @@ class Solver(ABC):
         if self.constraint == 'nonneg':
             return x.clamp(min=0.0)
         if self.constraint == 'box':
-            return x.clamp(0.0, 1.0)
+            # box = the operator's pipeline range; unconstrained science
+            # fields (x_range None) make it a no-op so algorithm configs
+            # keep their shared 'box' default
+            rng = getattr(self.op, 'x_range', (0.0, 1.0))
+            return x if rng is None else x.clamp(*rng)
         return x
 
     def objective(self, x, y):
@@ -114,12 +118,20 @@ class Solver(ABC):
             return self.op.spectral_init(y)
         if self.init in ('hio', 'auto') and hasattr(self.op, 'hio_init'):
             return self.op.hio_init(y)
+        rng = getattr(self.op, 'x_range', (0.0, 1.0))
         if isinstance(self.op, LinearOperator):
-            bp = self.op.adjoint(y)
+            bp = self.op.adjoint_data(y)
+            if rng is None:
+                # unconstrained science fields: plain backprojection — the
+                # row-sum normalization below explodes for oscillatory
+                # operators (H^T 1 ~ 0, e.g. masked k-space) with no box
+                # to catch it
+                return bp
             norm = self.op.adjoint(torch.ones_like(y))
-            return (bp / norm.clamp(min=1e-6)).clamp(0.0, 1.0)
+            return (bp / norm.clamp(min=1e-6)).clamp(*rng)
         shape = (y.shape[0], *getattr(self.op, 'in_shape', (3, 256, 256)))
-        return torch.full(shape, 0.5, device=y.device, dtype=y.dtype)
+        fill = 0.5 * (rng[0] + rng[1]) if rng is not None else 0.0
+        return torch.full(shape, fill, device=y.device, dtype=y.dtype)
 
     def estimate_lipschitz(self, y):
         """Lipschitz constant of grad D for GaussianLS + linear H; None otherwise."""

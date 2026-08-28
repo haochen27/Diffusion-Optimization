@@ -1,16 +1,18 @@
 """G9 — DiffOps annealed diffusion posterior (A8 annealed posterior + B5
 diffusion prior): the DAPS/DAPS++ design with a nested classical inner solver.
 
-Loop (prior space u in [-1,1], repo space x in [0,1], u = 2x - 1):
+Loop (prior space u, pipeline space x = u*scale + shift from the pretrain
+config's `space:` block; the legacy DDPM convention is scale=shift=0.5, i.e.
+u in [-1,1] and x in [0,1]; science priors are identity):
   u_t ~ N(0, sigma_max^2)
   for each annealing sigma_t:
     u0hat = net(u_t, sigma_t)              if sigma_t >  sigma_bar   (1-NFE Tweedie)
           = Euler PF-ODE sigma_t -> 0      if sigma_t <= sigma_bar   (DAPS++ gate)
     x0y   = inner.solve(y, x_init=x0hat) on
               D(y, H(x)) + lam_t/2 ||x - x0hat||^2 + lam_r R(x),
-            x0hat = (u0hat+1)/2,  lam_t = 4*beta/sigma_t^2   (factor 4 from the
-            [-1,1] -> [0,1] range change of ||u - u0hat||^2 / (2 sigma_t^2))
-    u_t   = (2*x0y - 1) + sigma_{t+1} * eps
+            x0hat = u0hat*scale + shift,  lam_t = beta/(scale^2 sigma_t^2)
+            (1/scale^2 = Jacobian of the range change of ||u - u0hat||^2)
+    u_t   = (x0y - shift)/scale + sigma_{t+1} * eps
 The last annealing sigma is ~0, so the final x0y is the reconstruction.
 
 Any solver family plugs in as `inner` (gd/fista/cg/admm/mala/...): its
@@ -48,6 +50,16 @@ class DiffOps(Solver):
                  **kwargs):
         super().__init__(forward_op, data_fidelity, **kwargs)
         self.pretrain = pretrain
+        # prior-space -> pipeline-space affine: x = u * scale + shift, with an
+        # optional pipeline box. Absent `space:` block = legacy [-1,1] -> [0,1]
+        # DDPM convention; science priors are identity (datasets emit the
+        # prior's trained normalized space).
+        pre = OmegaConf.load(PRETRAIN_DIR / f'{pretrain}.yaml')
+        space = OmegaConf.to_container(pre.space, resolve=True) if 'space' in pre else {}
+        self._shift = float(space.get('shift', 0.5))
+        self._scale = float(space.get('scale', 0.5))
+        box = space.get('box', [0.0, 1.0] if not space else None)
+        self._box = tuple(box) if box is not None else None
         self.sigma_bar = sigma_bar
         self.sde = sde
         self.beta = beta
@@ -85,11 +97,15 @@ class DiffOps(Solver):
         if self.inner_tail is not None:
             self.inner_tail.check_compat()
         pre = OmegaConf.load(PRETRAIN_DIR / f'{self.pretrain}.yaml')
-        res = getattr(self.op, 'in_shape', (3, 256, 256))[-1]
-        if res != pre.model.img_resolution:
+        shape = getattr(self.op, 'in_shape', (3, 256, 256))
+        if shape[-1] != pre.model.img_resolution:
             raise IncompatibleSolverError(
                 f"DiffOps pretrain {self.pretrain} is {pre.model.img_resolution}px; "
-                f"operator expects {res}px")
+                f"operator expects {shape[-1]}px")
+        if shape[0] != pre.model.img_channels:
+            raise IncompatibleSolverError(
+                f"DiffOps pretrain {self.pretrain} has {pre.model.img_channels} "
+                f"channels; operator expects {shape[0]}")
 
     def _load_net(self, device):
         if self._net is None:
@@ -124,11 +140,15 @@ class DiffOps(Solver):
         """One anneal level: denoise -> anchored inner solve.
         Returns (x0y, lam_t)."""
         u0hat = self._denoise(net, ut, sigma)
-        # clamp the prior->image conversion: denoiser overshoot outside [0,1]
-        # would start the inner where saturating operators (hdr) have zero
-        # gradient, stranding unconstrained inners there
-        anchor = ((u0hat + 1.0) * 0.5).clamp(0.0, 1.0)
-        lam_t = 4.0 * self.beta / sigma ** 2
+        # clamp the prior->pipeline conversion (when the space has a box):
+        # denoiser overshoot outside it would start the inner where saturating
+        # operators (hdr) have zero gradient, stranding unconstrained inners
+        anchor = u0hat * self._scale + self._shift
+        if self._box is not None:
+            anchor = anchor.clamp(*self._box)
+        # 1/scale^2 is the Jacobian of the prior->pipeline range change of
+        # ||u - u0hat||^2 / (2 sigma^2)  (= 4 for the [-1,1] -> [0,1] map)
+        lam_t = self.beta / (self._scale ** 2 * sigma ** 2)
         inn = (self.inner_tail if (self.inner_tail is not None
                                    and sigma <= self.tail_sigma) else self.inner)
         inn.reg.anchor = anchor
@@ -162,13 +182,15 @@ class DiffOps(Solver):
                                         self.cand_band[0] <= sigma <= self.cand_band[1]) else 1
             best = None
             for k in range(K):
-                utk = ut if k == 0 else (2.0 * x0y - 1.0) + sigma * torch.randn_like(ut)
+                utk = ut if k == 0 else ((x0y - self._shift) / self._scale
+                                         + sigma * torch.randn_like(ut))
                 xk, lam_t = self._level(y, utk, sigma, net, L_data)
                 if K == 1:
                     best = (xk, lam_t)
                     break
                 with torch.no_grad():
-                    mis = (self.op(xk.clamp(0, 1)) - y).pow(2).flatten(1).mean(-1)
+                    xc = xk.clamp(*self._box) if self._box is not None else xk
+                    mis = (self.op(xc) - y).pow(2).flatten(1).mean(-1)
                 if best is None:
                     best = (xk, lam_t, mis)
                 else:
@@ -177,7 +199,8 @@ class DiffOps(Solver):
                             torch.minimum(mis, best[2]))
             x0y = best[0]
             sigma_next = float(self.annealing.sigma_steps[step + 1])
-            ut = (2.0 * x0y - 1.0) + sigma_next * torch.randn_like(ut)
+            ut = ((x0y - self._shift) / self._scale
+                  + sigma_next * torch.randn_like(ut))
             self.log_iter(step, x0y, y, sigma=sigma, lam=best[1])
         self.extras['nfe'] = self._nfe
         return self.project(x0y)

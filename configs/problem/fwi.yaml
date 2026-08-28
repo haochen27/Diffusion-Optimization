@@ -1,0 +1,40 @@
+# Acoustic full-waveform inversion (InverseBench fwi-acoustic): 16 Ricker
+# shots into 129 surface receivers over a 128x128 velocity model (Devito
+# finite differences; pip install --user devito==4.8.12 'codepy<2025' pytest).
+# Pipeline x = (v - 3000)/1000; the forward is external C code, so only
+# vjp-based solvers (gd/lbfgs) and forward-only ones (eki) apply — lm/newton
+# skip on the missing jvp. Noiseless in InverseBench: fidelity sigma is a
+# literal LS scaling. Each forward is ~16 serial PDE solves — expect minutes
+# per iteration on CPU. Prior: pretrain=fwi.
+name: fwi
+operator:
+  _target_: operators.AcousticFWI
+  resolution: 128
+  spacing: [20.0, 10.0]
+  tn: 1000.0
+  f0: 0.005
+  dt: 1.0
+  nbl: 80
+  nshots: 16
+  nreceivers: 129
+  src_depth: 1270.0
+  fs: true
+  device: ${device}
+noise:
+  _target_: operators.GaussianNoise
+  sigma: 0.0
+data_fidelity:
+  _target_: functionals.GaussianLS
+  sigma: 1.0
+data:
+  _target_: datasets.LMDBDataset
+  root: /groups/showard/hchen27/InverseBench/datasets/fwi-test
+  num_images: 10
+  resolution: 128
+  raw_resolution: 70
+  mean: 3000.0
+  std: 500.0
+evaluator:
+  _target_: eval.FieldEvaluator
+  shift: 0.5
+  scale: 0.333   # PSNR remap: normalized velocity ~[-1.5,1.5] -> [0,1]

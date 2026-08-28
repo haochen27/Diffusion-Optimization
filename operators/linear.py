@@ -84,9 +84,11 @@ class _Blur(LinearOperator):
     back to the autograd vjp of the base class.
     """
 
-    def __init__(self, kernel, resolution=256, padding_mode='circular', device='cpu'):
-        super().__init__(device)
-        self.in_shape = (3, resolution, resolution)
+    def __init__(self, kernel, resolution=256, padding_mode='circular',
+                 num_channels=3, device='cpu', **kwargs):
+        super().__init__(device, **kwargs)
+        self.in_shape = (num_channels, resolution, resolution)
+        self.num_channels = num_channels
         self.resolution = resolution
         assert padding_mode in ('circular', 'reflect')
         self.padding_mode = padding_mode
@@ -103,13 +105,14 @@ class _Blur(LinearOperator):
             k_img = torch.roll(k_img, shifts=(-c, -c), dims=(0, 1))
             self._m = torch.conj(torch.fft.fft2(k_img))  # forward multiplier
         else:
-            self._weight = self.kernel.view(1, 1, self.kernel_size, self.kernel_size).repeat(3, 1, 1, 1)
+            self._weight = self.kernel.view(1, 1, self.kernel_size, self.kernel_size).repeat(num_channels, 1, 1, 1)
 
     def __call__(self, x):
         if self.fft_diagonalizable:
             return torch.fft.ifft2(self._m * torch.fft.fft2(x)).real
         pad = self.kernel_size // 2
-        return F.conv2d(F.pad(x, (pad,) * 4, mode='reflect'), self._weight, groups=3)
+        return F.conv2d(F.pad(x, (pad,) * 4, mode='reflect'), self._weight,
+                        groups=self.num_channels)
 
     def adjoint(self, y):
         if self.fft_diagonalizable:
@@ -125,11 +128,12 @@ class _Blur(LinearOperator):
 @register_operator(name='gaussian_blur')
 class GaussianBlur(_Blur):
     def __init__(self, kernel_size=61, intensity=3.0, resolution=256,
-                 padding_mode='circular', device='cpu'):
+                 padding_mode='circular', num_channels=3, device='cpu', **kwargs):
         n = np.zeros((kernel_size, kernel_size))
         n[kernel_size // 2, kernel_size // 2] = 1
         k = scipy.ndimage.gaussian_filter(n, sigma=intensity)
-        super().__init__(torch.from_numpy(k), resolution, padding_mode, device)
+        super().__init__(torch.from_numpy(k), resolution, padding_mode,
+                         num_channels, device, **kwargs)
 
 
 @register_operator(name='motion_blur')
@@ -141,4 +145,5 @@ class MotionBlur(_Blur):
         np.random.seed(seed)
         k = Kernel(size=(kernel_size, kernel_size), intensity=intensity).kernelMatrix
         np.random.set_state(state)
-        super().__init__(torch.from_numpy(k.astype(np.float32)), resolution, padding_mode, device)
+        super().__init__(torch.from_numpy(k.astype(np.float32)), resolution,
+                         padding_mode, device=device)

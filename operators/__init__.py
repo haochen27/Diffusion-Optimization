@@ -1,4 +1,9 @@
 from .base import Operator, LinearOperator, register_operator, get_operator
-from .noise import NoiseModel, GaussianNoise, PoissonNoise
+from .noise import NoiseModel, GaussianNoise, HeteroGaussianNoise, PoissonNoise
 from .linear import DownSampling, Inpainting, GaussianBlur, MotionBlur
 from .nonlinear import PhaseRetrieval, NonlinearBlur, HighDynamicRange
+from .navier_stokes import NavierStokes
+from .scattering import InverseScattering
+from .mri import MultiCoilMRI
+from .fwi import AcousticFWI
+from .blackhole import BlackHoleImaging

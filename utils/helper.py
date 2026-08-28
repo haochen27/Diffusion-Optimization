@@ -22,10 +22,20 @@ def create_logger(exp_dir, name='diffops'):
 
 
 def to_uint8(x):
-    """(1, 3, H, W) or (3, H, W) [0,1] tensor -> HxWx3 uint8 array."""
+    """(1, C, H, W) or (C, H, W) tensor -> HxWx3 uint8 array. C=1 replicates
+    to gray, C=2 renders the complex magnitude (MRI); values outside [0,1]
+    (normalized science fields) are min-max rescaled first."""
     if x.dim() == 4:
         x = x[0]
-    x = x.detach().cpu().clamp(0.0, 1.0)
+    x = x.detach().cpu().float()
+    if x.shape[0] == 2:
+        x = (x ** 2).sum(0, keepdim=True).sqrt()
+    if x.shape[0] == 1:
+        x = x.repeat(3, 1, 1)
+    lo, hi = x.min(), x.max()
+    if lo < -0.01 or hi > 1.01:
+        x = (x - lo) / (hi - lo + 1e-12)
+    x = x.clamp(0.0, 1.0)
     return (x.permute(1, 2, 0).numpy() * 255).round().astype(np.uint8)
 
 
@@ -38,9 +48,15 @@ def observation_to_image(y, size):
     v = y.detach().cpu().float()
     if v.dim() == 3:
         v = v[None]
+    if v.dim() == 5 or (v.dim() == 4 and v.shape[-1] == 2 and v.shape[-2] != 2):
+        v = v.pow(2).sum(-1).sqrt()  # trailing view_as_real pair -> magnitude
+        if v.dim() == 3:
+            v = v[:, None]
+    if v.shape[1] not in (1, 3):  # coil / shot stacks -> root-sum-of-squares
+        v = v.pow(2).sum(1, keepdim=True).sqrt()
     if v.shape[1] == 1:
         v = v.repeat(1, 3, 1, 1)
-    if v.max() > 2.0:  # e.g. Fourier amplitudes
+    if v.max() > 2.0 and v.min() >= 0.0:  # e.g. Fourier amplitudes (nonneg only)
         v = torch.log1p(v)
     lo, hi = v.min(), v.max()
     if lo < -0.01 or hi > 1.01:

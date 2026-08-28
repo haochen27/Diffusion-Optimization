@@ -43,12 +43,12 @@ class IRLS(Solver):
             w = torch.clamp(self.delta / r.abs().clamp(min=1e-12), max=1.0)
 
             def matvec(v):
-                out = self.op.adjoint(w * self.op(v)) / s2
+                out = self.op.adjoint(w * self.op.debias(self.op(v))) / s2
                 if self.lam:
                     out = out + self.lam * (self.reg.grad(v) - g0)
                 return out
 
-            b = self.op.adjoint(w * y) / s2
+            b = self.op.adjoint(w * self.op.debias(y)) / s2
             if self.lam:
                 b = b - self.lam * g0
             x = cg_solve(matvec, b, x0=x, n_iter=self.inner_iters)

@@ -21,3 +21,4 @@ sampler:
   sigma_max: 80.0
   sigma_min: 0.002
   sde: false
+space: {shift: 0.0, scale: 1.0}  # identity: pipeline = trained normalized space, no box

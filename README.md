@@ -40,6 +40,29 @@ Images are `(1, 3, 256, 256)` float32 in `[0, 1]` (FFHQ test images
 49000–49004 from WACV2026, resized from 512). Measurements are seeded per
 image (`seed*10000 + id`), so every solver sees identical `y`.
 
+**Science problems** (ported from InverseBench, data read in place from
+`/groups/showard/hchen27/InverseBench/datasets/`) break the image
+conventions deliberately: pipeline space is the matching prior's *trained*
+normalized space (mean/std fields, [-1,1] microscopy/blackhole, complex
+MVUE as 2 real channels), operators set `x_range = None` (or their own
+box) so `constraint: box` adapts, `noise_scale = 1.0`, and complex
+measurements travel as `view_as_real` float32 tensors so fidelities,
+noise seeding, and solvers stay real:
+
+| problem | operator | x (pipeline) | y | notes |
+|---|---|---|---|---|
+| `microscopy_deblur` | `GaussianBlur(num_channels=1)` | (1,512,512) [-1,1] | same | 16-bit PNGs; prior `microscopy` |
+| `navier_stokes` | `NavierStokes` | (1,128,128) w/10 | (1,64,64) raw vorticity | pseudo-spectral solve to t=1; autograd-traceable but heavy — `eki`/`gd`; prior `navier_stokes` |
+| `inv_scatter` | `InverseScattering` | (1,128,128) (eps-.5)/.5 | (20,360,2) complex vis | linear Born, AFFINE in x (`bias`); prior `inv_scatter` |
+| `multi_coil_mri` | `MultiCoilMRI` | (2,320,320) complex MVUE | (15,320,320,2) k-space | per-slice maps via `set_sample` (batch_size=1); `measurement=simulate|stored`; prior `mri_knee` |
+| `fwi` | `AcousticFWI` | (1,128,128) (v-3000)/1000 | (16,~1001,129) shot gathers | Devito adjoint-state `vjp`, `autograd=False` — `gd`/`lbfgs`/`eki` only; needs `pip install --user devito==4.8.12 'codepy<2025' pytest` |
+| `blackhole` | `BlackHoleImaging` | (1,64,64) [-1,1] | (832,2) vis+flux | run `scripts/setup_blackhole.py` once (ehtim-synthesized EHT2017 obs); `HeteroGaussianNoise` + `functionals.BlackHoleChi2` closure chi² |
+
+`python scripts/test_science_ops.py` is the science-family gate: forward
+shapes, adjoint dot-tests, vjp checks, and cross-checks against the
+InverseBench implementations (NS bit-identical; scatter/MRI to float32
+rounding). FWI/blackhole SKIP cleanly when their setup is missing.
+
 ## Solvers (design groups G1–G9)
 
 One file per *design*; variants of the same design are settings, not new
@@ -186,8 +209,11 @@ The smoke test checks load + finite sampling only; real samples need the
 per-config `sampler.num_steps` (`--steps 200` EDM / `--steps 1000` VP —
 verified on CPU: ~7 min blackhole, ~30 min microscopy, ~25 min MRI,
 ~100 min ffhq256; previews in `exps/pretrain_smoke/`). Each prior samples
-in its own trained space — conditional solvers must convert at the boundary
-([0,1] <-> [-1,1] for `ffhq256`, mean/std for the science domains).
+in its own trained space; the config's `space: {shift, scale, box}` block
+declares the prior->pipeline affine (`x = u*scale + shift`), which
+`diffops` uses at the anchor boundary — `{0.5, 0.5, [0,1]}` for the face
+priors ([-1,1] DDPM -> [0,1] images), identity for the science priors
+(their datasets emit the trained space directly).
 
 ## Diffusion-prior posterior solver (`diffops`)
 

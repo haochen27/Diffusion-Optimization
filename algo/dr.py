@@ -78,7 +78,7 @@ class DouglasRachford(Solver):
                         n_iter=self.inner_iters)
 
     def _solve_prox(self, y, x_init):
-        Hty = self.op.adjoint(y)
+        Hty = self.op.adjoint_data(y)
         z = (self.default_init(y) if x_init is None else x_init).clone()
         x_g = z
         for k in range(self.num_iters):

@@ -64,7 +64,7 @@ class ADMM(Solver):
         s2 = self.fid.sigma ** 2
         z = x.clone()
         u = torch.zeros_like(x)
-        Hty = self.op.adjoint(y)
+        Hty = self.op.adjoint_data(y)
         for k in range(self.num_iters):
             x = self._xstep(Hty / s2 + self.rho * (z - u), 1.0 / s2, self.rho, x)
             z = self.reg.prox(x + u, self.lam / self.rho) if self.lam else (x + u)
@@ -80,7 +80,7 @@ class ADMM(Solver):
         u1 = torch.zeros_like(v)
         u2 = torch.zeros_like(x)
         for k in range(self.num_iters):
-            rhs = r1 * self.op.adjoint(v - u1) + r2 * (z - u2)
+            rhs = r1 * self.op.adjoint_data(v - u1) + r2 * (z - u2)
             x = self._xstep(rhs, r1, r2, x)
             Hx = self.op(x)
             v = self.fid.prox(Hx + u1, y, 1.0 / r1)

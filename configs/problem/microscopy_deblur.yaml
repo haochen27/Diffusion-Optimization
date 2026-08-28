@@ -1,0 +1,32 @@
+# Fluorescence-microscopy deblur (InverseBench microscopy-deblur): 1-channel
+# 512px Gaussian PSF blur on 16-bit images in the prior's [-1,1] space.
+# sigma is quoted on that [-1,1] space directly, hence noise_scale 1.0; the
+# field is unclamped in pipeline terms (x_range null) so 'box' constraints
+# no-op. Prior: pretrain=microscopy (identity space).
+name: microscopy_deblur
+operator:
+  _target_: operators.GaussianBlur
+  kernel_size: 61
+  intensity: 3.0
+  resolution: 512
+  num_channels: 1
+  padding_mode: circular   # exact FFT adjoint (InverseBench uses reflect)
+  noise_scale: 1.0
+  x_range: null
+  device: ${device}
+noise:
+  _target_: operators.GaussianNoise
+  sigma: 0.05
+data_fidelity:
+  _target_: functionals.GaussianLS
+  sigma: ${problem.noise.sigma}
+data:
+  _target_: datasets.MicroscopyDataset
+  root: /groups/showard/hchen27/InverseBench/datasets/microscopy
+  num_images: 5
+  resolution: 512
+evaluator:
+  _target_: eval.FieldEvaluator
+  shift: 0.5
+  scale: 0.5
+  with_ssim: true

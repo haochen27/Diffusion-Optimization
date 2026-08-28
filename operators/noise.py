@@ -26,6 +26,24 @@ class GaussianNoise(NoiseModel):
         return y0 + self.sigma * n.to(y0.device)
 
 
+class HeteroGaussianNoise(NoiseModel):
+    """Per-measurement Gaussian noise: y = H(x) + sigma_i * n, with the sigma
+    vector loaded from a setup export (black hole: per-visibility thermal
+    sigmas on view_as_real (B, m, 2) measurements; a zero entry — the flux
+    row — stays noiseless). Matches InverseBench's vis_thermal model."""
+
+    def __init__(self, setup_path='checkpoints/blackhole/bh_setup.pt'):
+        self.sigma = torch.load(setup_path, map_location='cpu',
+                                weights_only=True)['sigma']  # (m,)
+
+    def sample(self, y0, generator=None):
+        device = generator.device if generator is not None else y0.device
+        n = torch.randn(y0.shape, generator=generator, device=device,
+                        dtype=y0.dtype)
+        sigma = self.sigma.to(y0.device).view(1, -1, 1)
+        return y0 + sigma * n.to(y0.device)
+
+
 class PoissonNoise(NoiseModel):
     """y = Poisson(scale * H(x)) / scale, in intensity units.
 

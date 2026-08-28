@@ -1,0 +1,31 @@
+# Multi-coil knee MRI (InverseBench multi-coil-mri): SENSE forward with
+# per-slice ESPIRiT maps, R=4 random phase-encode mask (8% ACS), measurements
+# as view_as_real k-space (B, 15, 320, 320, 2). Requires batch_size=1 (the
+# operator carries per-slice maps via set_sample). measurement=simulate keeps
+# the DiffOps seeded-noise convention (mild inverse crime);
+# measurement=stored uses the real scanner k-space instead (no added noise).
+# InverseBench runs noiseless, so the fidelity sigma is a literal LS scaling.
+# Prior: pretrain=mri_knee.
+name: multi_coil_mri
+operator:
+  _target_: operators.MultiCoilMRI
+  resolution: 320
+  acceleration_ratio: 4
+  pattern: random
+  orientation: vertical
+  mask_seed: 0
+  measurement: simulate
+  device: ${device}
+noise:
+  _target_: operators.GaussianNoise
+  sigma: 0.0
+data_fidelity:
+  _target_: functionals.GaussianLS
+  sigma: 1.0
+data:
+  _target_: datasets.MRIKneeLMDB
+  root: /groups/showard/hchen27/InverseBench/datasets/knee_test_lmdb
+  num_images: 10
+  image_size: [320, 320]
+evaluator:
+  _target_: eval.MRIEvaluator

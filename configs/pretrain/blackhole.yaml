@@ -20,3 +20,4 @@ sampler:
   sigma_max: 100.0
   sigma_min: 0.01
   sde: true
+space: {shift: 0.0, scale: 1.0, box: [-1.0, 1.0]}  # identity; per-image max-normalized images live in [-1,1]
