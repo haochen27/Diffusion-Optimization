@@ -35,6 +35,10 @@ class DiffusionSampler:
         """
         if self.solver == 'euler':
             return self._euler(model, x_start, SDE, verbose)
+        elif self.solver == 'rk4':
+            if SDE:
+                raise NotImplementedError('rk4 integrates the PF-ODE only; use euler for SDE')
+            return self._rk4(model, x_start)
         else:
             raise NotImplementedError
 
@@ -69,6 +73,34 @@ class DiffusionSampler:
                 x = x * scaling_factor + factor * score + np.sqrt(factor) * epsilon
             else:
                 x = x * scaling_factor + factor * score * 0.5 
+        return x
+
+    def _rk4(self, model, x_start, eps=1e-6):
+        """Fixed-step RK4 on the EDM PF-ODE dx/dsigma = (x - D(x, sigma))/sigma
+        along the scheduler's sigma grid (4 model evals per interval; the
+        InverseBench DAPS++ _rk4_pfode_sample integrator). Assumes unit
+        scaling_steps (linear/EDM schedules); duplicate or non-monotone grid
+        points are dropped so no zero-length step is taken.
+        """
+        sigmas = [float(s) for s in self.scheduler.sigma_steps]
+        grid = [sigmas[0]]
+        for s in sigmas[1:]:
+            if s < grid[-1] - 1e-12:
+                grid.append(s)
+
+        def f(xv, sigma):
+            s = max(sigma, eps)
+            d = model(xv, torch.as_tensor(s).to(xv.device))
+            return (xv - d) / s
+
+        x = x_start
+        for s0, s1 in zip(grid[:-1], grid[1:]):
+            h = s1 - s0
+            k1 = f(x, s0)
+            k2 = f(x + 0.5 * h * k1, s0 + 0.5 * h)
+            k3 = f(x + 0.5 * h * k2, s0 + 0.5 * h)
+            k4 = f(x + h * k3, s1)
+            x = x + (h / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4)
         return x
 
     def get_start(self, ref):

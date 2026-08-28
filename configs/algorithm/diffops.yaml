@@ -20,7 +20,8 @@ method:
     schedule: linear
     timestep: poly-7
   diffusion:             # per-step PF-ODE budget; sigma_max is set to sigma_t
-    num_steps: 5
+    solver: rk4          # rk4 = 4 NFE/step (InverseBench DAPS++ integrator); euler available
+    num_steps: 1         # 1 RK4 interval sigma_t -> 0 (pre-2026-08-28 default: 5 euler)
     sigma_min: 0.01
     sigma_final: 0.0
     schedule: linear

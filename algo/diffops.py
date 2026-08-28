@@ -70,6 +70,10 @@ class DiffOps(Solver):
         self.cand_band = tuple(cand_band)
         self.annealing = Scheduler(**OmegaConf.to_container(annealing, resolve=True))
         self.diffusion_cfg = OmegaConf.to_container(diffusion, resolve=True)
+        # per-level PF-ODE integrator; 'solver' rides in the diffusion block but
+        # is not a Scheduler kwarg. rk4 = 4 NFE/step (InverseBench DAPS++);
+        # sde=true always integrates with euler (rk4 is ODE-only)
+        self.diffusion_solver = self.diffusion_cfg.pop('solver', 'rk4')
         self.inner = instantiate(inner, forward_op=forward_op, data_fidelity=data_fidelity)
         # fold the inner's classical regularizer (Zero => pure prior) into the
         # anchor coupling; mu and anchor are re-pointed every annealing step
@@ -120,8 +124,9 @@ class DiffOps(Solver):
                 self._nfe += 1
                 return net(ut, torch.as_tensor(sigma, device=ut.device))
             sched = Scheduler(**self.diffusion_cfg, sigma_max=sigma)
-            self._nfe += sched.num_steps
-            return DiffusionSampler(sched).sample(net, ut, SDE=self.sde)
+            solver = 'euler' if self.sde else self.diffusion_solver
+            self._nfe += sched.num_steps * (4 if solver == 'rk4' else 1)
+            return DiffusionSampler(sched, solver=solver).sample(net, ut, SDE=self.sde)
 
     def _set_inner_step(self, L_data, lam_t):
         """Keep a null-configured inner step size stable as the anchor
