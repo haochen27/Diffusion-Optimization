@@ -101,3 +101,33 @@ class PoissonNLL(DataFidelity):
         disc = torch.clamp(B ** 2 - 4 * s * C, min=0.0)
         u = (-B + torch.sqrt(disc)) / (2 * s)
         return torch.clamp(u, min=0.0).to(z.dtype)
+
+
+class PoissonNLLSigned(DataFidelity):
+    """Poisson NLL in the DPS / InverseBench [-1, 1] convention (pairs with
+    operators.PoissonNoiseSigned): intensities u = (z+1)/2, counts at rate
+    u * 255 * rate. Delegates to PoissonNLL on the mapped variables —
+    value/grad pick up the du/dz = 1/2 chain factor, prox maps the quadratic
+    (z - z0)^2 = 4 (u - u0)^2 to tau/4 in intensity space. A distinct class
+    (not a PoissonNLL flag) so name-based solver compat excludes solvers
+    that assume nonnegative [0, 1] data (Richardson-Lucy)."""
+    has_prox = True
+
+    def __init__(self, rate=0.392, background=1e-6, eps=1e-8):
+        self.rate = float(rate)
+        self._p = PoissonNLL(scale=255.0 * self.rate, background=background,
+                             eps=eps)
+
+    @staticmethod
+    def _u(t):
+        return (t + 1.0) * 0.5
+
+    def value(self, z, y):
+        return self._p.value(self._u(z), self._u(y).clamp(0.0, 1.0))
+
+    def grad(self, z, y):
+        return 0.5 * self._p.grad(self._u(z), self._u(y).clamp(0.0, 1.0))
+
+    def prox(self, z, y, tau):
+        u = self._p.prox(self._u(z), self._u(y).clamp(0.0, 1.0), tau / 4.0)
+        return 2.0 * u - 1.0

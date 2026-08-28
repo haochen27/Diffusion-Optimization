@@ -26,6 +26,31 @@ class GaussianNoise(NoiseModel):
         return y0 + self.sigma * n.to(y0.device)
 
 
+class PoissonNoiseSigned(NoiseModel):
+    """Poisson shot noise in the DPS / InverseBench [-1, 1] convention:
+    intensities u = (y+1)/2 (clamped below at eps), counts drawn at
+    lam = u * 255 * rate, mapped back and clamped to [-1, 1].
+
+        rate = 1.0   -> peak 255 photons (DPS default)
+        rate = 0.392 -> peak ~100 photons
+        rate = 0.04  -> peak ~10 photons (low-light fluorescence)
+
+    For science pipelines whose measurements live on [-1, 1]-referenced
+    scales; the [0, 1] image tasks keep `PoissonNoise`. Values outside
+    [-1, 1] (mean/std-normalized fields) saturate, as in InverseBench."""
+
+    def __init__(self, rate=0.392, eps=1e-8):
+        self.rate = float(rate)
+        self.eps = float(eps)
+
+    def sample(self, y0, generator=None):
+        device = generator.device if generator is not None else y0.device
+        peak = 255.0 * self.rate
+        lam = (((y0 + 1.0) * 0.5).clamp(min=self.eps) * peak).to(device)
+        counts = torch.poisson(lam, generator=generator)
+        return ((counts / peak) * 2.0 - 1.0).clamp(-1.0, 1.0).to(y0.device)
+
+
 class HeteroGaussianNoise(NoiseModel):
     """Per-measurement Gaussian noise: y = H(x) + sigma_i * n, with the sigma
     vector loaded from a setup export (black hole: per-visibility thermal
