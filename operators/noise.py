@@ -192,12 +192,15 @@ class EHTNoise(NoiseModel):
 class PoissonNoise(NoiseModel):
     """y = Poisson(scale * H(x)) / scale, in intensity units.
 
-    `scale` is photons per unit intensity (peak count for [0,1] data). The
-    output is NOT re-clamped to [0,1] — clamping would bias the likelihood.
+    `scale` is photons per unit intensity (peak count for [0,1] data). By
+    default the output is NOT re-clamped to [0,1] — clamping biases the
+    likelihood at bright pixels. `clamp=True` saturates counts at the peak
+    (intensity 1.0), matching the InverseBench/DPS detector convention.
     """
 
-    def __init__(self, scale=100.0):
+    def __init__(self, scale=100.0, clamp=False):
         self.scale = scale
+        self.clamp = clamp
 
     def sample(self, y0, generator=None):
         # sample and rescale on the generator's device (CPU in main.py) so the
@@ -205,4 +208,7 @@ class PoissonNoise(NoiseModel):
         device = generator.device if generator is not None else y0.device
         rate = (torch.clamp(y0, min=0.0) * self.scale).to(device)
         counts = torch.poisson(rate, generator=generator)
-        return (counts / self.scale).to(y0.device)
+        y = counts / self.scale
+        if self.clamp:
+            y = y.clamp(max=1.0)
+        return y.to(y0.device)

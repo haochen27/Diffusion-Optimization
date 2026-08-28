@@ -9,6 +9,7 @@ operator:
 noise:
   _target_: operators.PoissonNoise
   scale: 100.0         # photons per unit intensity (peak counts)
+  clamp: true          # saturate at peak (InverseBench/DPS detector convention, 2026-08-28)
 data_fidelity:
   _target_: functionals.PoissonNLL
   scale: ${problem.noise.scale}
