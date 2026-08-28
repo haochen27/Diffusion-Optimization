@@ -7,7 +7,8 @@ prior's space); the operator maps x01 = (x+1)/2 through the dense
 visibility matrix synthesized from an EHT2017 observation of M87 and
 returns view_as_real float32 (B, m, 2) — the last entry is the total flux
 (a row of ones in A_vis, noiseless). Pair with
-operators.HeteroGaussianNoise (per-visibility thermal sigmas) and
+operators.EHTNoise (per-visibility thermal noise plus station gain/phase
+corruption, matching InverseBench's ``noise_type='eht'``) and
 functionals.BlackHoleChi2 (amp / closure phase / log closure amplitude /
 flux chi^2 — the closure quantities are phase-blind, so a plain Gaussian
 fidelity would misread this measurement).

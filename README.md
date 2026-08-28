@@ -55,9 +55,9 @@ noise seeding, and solvers stay real:
 | `microscopy_deblur` | `GaussianBlur(num_channels=1)` | (1,512,512) [-1,1] | same | 16-bit PNGs; prior `microscopy` |
 | `navier_stokes` | `NavierStokes` | (1,128,128) w/10 | (1,64,64) raw vorticity | pseudo-spectral solve to t=1; autograd-traceable but heavy — `eki`/`gd`; prior `navier_stokes` |
 | `inv_scatter` | `InverseScattering` | (1,128,128) (eps-.5)/.5 | (20,360,2) complex vis | linear Born, AFFINE in x (`bias`); prior `inv_scatter` |
-| `multi_coil_mri` | `MultiCoilMRI` | (2,320,320) complex MVUE | (15,320,320,2) k-space | per-slice maps via `set_sample` (batch_size=1); `measurement=simulate|stored`; prior `mri_knee` |
+| `multi_coil_mri` | `MultiCoilMRI` | (2,320,320) complex MVUE | (15,320,320,2) k-space | per-slice maps via `set_sample` (batch_size=1); stored scanner k-space by default (`simulate` opt-in); prior `mri_knee` |
 | `fwi` | `AcousticFWI` | (1,128,128) (v-3000)/1000 | (16,~1001,129) shot gathers | Devito adjoint-state `vjp`, `autograd=False` — `gd`/`lbfgs`/`eki` only; needs `pip install --user devito==4.8.12 'codepy<2025' pytest` |
-| `blackhole` | `BlackHoleImaging` | (1,64,64) [-1,1] | (832,2) vis+flux | run `scripts/setup_blackhole.py` once (ehtim-synthesized EHT2017 obs); `HeteroGaussianNoise` + `functionals.BlackHoleChi2` closure chi² |
+| `blackhole` | `BlackHoleImaging` | (1,64,64) [-1,1] | (832,2) vis+flux | run `scripts/setup_blackhole.py` once (ehtim-synthesized EHT2017 obs); `EHTNoise` thermal + station gain/phase corruption and `BlackHoleChi2` closure chi² |
 
 `python scripts/test_science_ops.py` is the science-family gate: forward
 shapes, adjoint dot-tests, vjp checks, and cross-checks against the

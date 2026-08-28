@@ -7,8 +7,9 @@ place it on the sky as M87 at 230 GHz, observe it with the standard
 EHT2017 8-station array (table embedded below — pip ehtim ships no array
 files), and export everything the runtime operator needs to a plain-tensor
 .pt: the dense visibility matrix A_vis (with an appended row of ones = the
-total-flux "measurement"), per-visibility thermal sigmas, and the closure
-phase / log-closure-amplitude index+conjugation tensors.
+total-flux "measurement"), per-visibility thermal sigmas, baseline
+station/time indices for InverseBench's ``noise_type='eht'`` gain/phase
+corruption, and the closure phase / log-closure-amplitude index tensors.
 
 Run once:  python scripts/setup_blackhole.py
 Then operators/blackhole.py + functionals.BlackHoleChi2 load the .pt with
@@ -90,6 +91,13 @@ def main():
 
     # port of InverseBench BlackHoleImaging.get_index_matrix
     df = pd.DataFrame(obs.data)
+    station_names = sorted(set(df['t1']).union(df['t2']))
+    station_id = {name: i for i, name in enumerate(station_names)}
+    unique_times = sorted(set(df['time']))
+    time_id = {time: i for i, time in enumerate(unique_times)}
+    station1 = [station_id[name] for name in df['t1']]
+    station2 = [station_id[name] for name in df['t2']]
+    time_index = [time_id[time] for time in df['time']]
     map_fn, conj_fn = {}, {}
     for i, (t, t1, t2) in enumerate(zip(df['time'], df['t1'], df['t2'])):
         map_fn[(t, t1, t2)], conj_fn[(t, t1, t2)] = i, 0
@@ -116,6 +124,11 @@ def main():
         'A_vis': torch.from_numpy(A.astype(np.complex64)),
         'sigma': torch.cat([torch.from_numpy((sigma).astype(np.float32)),
                             torch.zeros(1)]),
+        'station1': torch.tensor(station1, dtype=torch.long),
+        'station2': torch.tensor(station2, dtype=torch.long),
+        'time_index': torch.tensor(time_index, dtype=torch.long),
+        'num_stations': len(station_names),
+        'num_times': len(unique_times),
         'cp_index': torch.tensor(cp_index, dtype=torch.long),
         'cp_conjugate': torch.tensor(cp_conj, dtype=torch.long),
         'camp_index': torch.tensor(camp_index, dtype=torch.long),

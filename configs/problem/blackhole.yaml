@@ -3,8 +3,10 @@
 # to build checkpoints/blackhole/bh_setup.pt — the InverseBench reference
 # obs.uvfits is not on this filesystem, so results are self-consistent but
 # not InverseBench-comparable). Pipeline x in [-1,1] (per-image max-norm);
-# y = complex visibilities + total flux as view_as_real (B, 832, 2) with
-# per-visibility thermal noise. The fidelity is the weighted closure chi^2
+# y = complex visibilities + total flux as view_as_real (B, 832, 2). The
+# noise matches InverseBench noise_type='eht': per-visibility thermal noise
+# followed by station gain and atmospheric phase corruptions. The fidelity is
+# the weighted closure chi^2
 # (amp w=0, closure phase w=1, log closure amp w=1, flux w=0.5) — closure
 # quantities are phase-blind, so gradient solvers (gd/lbfgs) apply; prox
 # and linear solvers skip. Prior: pretrain=blackhole.
@@ -14,7 +16,7 @@ operator:
   setup_path: checkpoints/blackhole/bh_setup.pt
   device: ${device}
 noise:
-  _target_: operators.HeteroGaussianNoise
+  _target_: operators.EHTNoise
   setup_path: ${problem.operator.setup_path}
 data_fidelity:
   _target_: functionals.BlackHoleChi2

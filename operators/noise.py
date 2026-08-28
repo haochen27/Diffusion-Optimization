@@ -108,6 +108,87 @@ class HeteroGaussianNoise(NoiseModel):
         return y0 + sigma * n.to(y0.device)
 
 
+class EHTNoise(NoiseModel):
+    """InverseBench ``noise_type='eht'`` corruption for black-hole imaging.
+
+    The reference calls ``ehtim.Image.observe_same`` with ``ampcal=False``
+    and ``phasecal=False``. Its legacy corruption path first adds
+    baseline-dependent complex thermal noise and then applies station-based
+    amplitude gains and atmospheric phases. The one-time black-hole setup
+    exports station/time indices so this runtime implementation needs only
+    tensors, not ehtim.
+
+    Gain defaults match ehtim: a 10% station-constant error followed by a
+    10% station-and-time-varying error. Phases are uniform on [0, 2 pi) per
+    station and time. Unlike InverseBench's unseeded numpy path, the supplied
+    torch generator makes each measurement reproducible across solvers and
+    CPU/GPU devices.
+    """
+
+    def __init__(self, setup_path='checkpoints/blackhole/bh_setup.pt',
+                 gain_offset=0.1, gain_std=0.1):
+        d = torch.load(setup_path, map_location='cpu', weights_only=True)
+        required = ('sigma', 'station1', 'station2', 'time_index',
+                    'num_stations', 'num_times')
+        missing = [k for k in required if k not in d]
+        if missing:
+            raise RuntimeError(
+                f"{setup_path} predates EHT noise metadata ({missing}); "
+                "rerun `python scripts/setup_blackhole.py`")
+        self.sigma = d['sigma'][:-1].float()
+        self.station1 = d['station1'].long()
+        self.station2 = d['station2'].long()
+        self.time_index = d['time_index'].long()
+        self.num_stations = int(d['num_stations'])
+        self.num_times = int(d['num_times'])
+        self.gain_offset = float(gain_offset)
+        self.gain_std = float(gain_std)
+
+    @staticmethod
+    def _randn(shape, generator, dtype, device):
+        return torch.randn(shape, generator=generator, device=device,
+                           dtype=dtype)
+
+    def sample(self, y0, generator=None):
+        # BlackHoleImaging returns view_as_real(visibilities + final flux row).
+        if y0.shape[-1] != 2 or y0.shape[1] != self.sigma.numel() + 1:
+            raise ValueError(
+                "EHTNoise expects (B, num_visibilities + 1, 2) complex "
+                "visibilities with a final flux row")
+        dtype = y0.dtype
+        draw_device = generator.device if generator is not None else y0.device
+        vis = torch.view_as_complex(y0[:, :-1].contiguous().to(draw_device))
+        sigma = self.sigma.to(draw_device)
+
+        # ehtim cerror(sigma): independent N(0,sigma^2) real/imaginary draws.
+        nr = self._randn(vis.shape, generator, dtype, draw_device)
+        ni = self._randn(vis.shape, generator, dtype, draw_device)
+        vis = vis + torch.complex(nr, ni) * sigma.view(1, -1)
+
+        # Station-constant and station/time-varying amplitude corruptions.
+        g_const = self.gain_offset * self._randn(
+            (y0.shape[0], self.num_stations), generator, dtype, draw_device)
+        g_var = self.gain_std * self._randn(
+            (y0.shape[0], self.num_times, self.num_stations), generator, dtype,
+            draw_device)
+        s1, s2 = self.station1.to(draw_device), self.station2.to(draw_device)
+        ti = self.time_index.to(draw_device)
+        gain_all = ((1.0 + g_const[:, None, :]) * (1.0 + g_var)).abs()
+        gain = torch.sqrt(gain_all[:, ti, s1] * gain_all[:, ti, s2])
+
+        # Atmospheric station phases; baseline phase is phase(t2)-phase(t1).
+        phase_all = 2.0 * torch.pi * torch.rand(
+            (y0.shape[0], self.num_times, self.num_stations),
+            generator=generator, device=draw_device, dtype=dtype)
+        phase = phase_all[:, ti, s2] - phase_all[:, ti, s1]
+        vis = vis * gain * torch.exp(1j * phase)
+
+        out = y0.to(draw_device).clone()
+        out[:, :-1] = torch.view_as_real(vis).to(dtype)
+        # Total flux is not corrupted, matching the reference measurement.
+        return out.to(y0.device)
+
+
 class PoissonNoise(NoiseModel):
     """y = Poisson(scale * H(x)) / scale, in intensity units.
 
