@@ -1,0 +1,12 @@
+# Mixed Poisson + Gaussian read noise in the DPS/[-1,1] convention
+# (microscopy-style low-light imaging). Reads `photon_rate`; sigma_read is
+# quoted on [0,1] intensities, overridable via noise.model.sigma_read=...
+#   python main.py problem=microscopy_deblur noise=poisson_gaussian_signed
+model:
+  _target_: operators.MixedPoissonGaussianNoiseSigned
+  rate: ${problem.photon_rate}
+  sigma_read: 0.01
+fidelity:
+  _target_: functionals.MixedPGLSSigned
+  rate: ${problem.photon_rate}
+  sigma_read: ${noise.model.sigma_read}

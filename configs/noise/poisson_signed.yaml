@@ -1,0 +1,12 @@
+# DPS/[-1,1] Poisson shot noise + matching NLL (InverseBench science
+# convention; bit-identical draws at the same seed). Reads the per-problem
+# scalar `photon_rate` (0.392 = ~100 peak photons). Only meaningful when
+# the MEASUREMENT lives on a [-1,1]-referenced intensity scale (e.g.
+# microscopy_deblur) — values outside [-1,1] saturate. rl skips by compat.
+#   python main.py problem=microscopy_deblur noise=poisson_signed
+model:
+  _target_: operators.PoissonNoiseSigned
+  rate: ${problem.photon_rate}
+fidelity:
+  _target_: functionals.PoissonNLLSigned
+  rate: ${problem.photon_rate}

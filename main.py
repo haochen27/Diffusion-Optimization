@@ -39,8 +39,15 @@ def main(cfg):
     OmegaConf.save(cfg, exp_dir / 'config.yaml')
 
     op = instantiate(cfg.problem.operator)
-    noise = instantiate(cfg.problem.noise)
-    fid = instantiate(cfg.problem.data_fidelity)
+    if 'noise' in cfg:
+        # composable noise group (configs/noise/): the problem selects its
+        # default pair in its defaults list; swap via `noise=<option>`
+        noise = instantiate(cfg.noise.model)
+        fid = instantiate(cfg.noise.fidelity)
+    else:
+        # legacy inline pair on the problem config
+        noise = instantiate(cfg.problem.noise)
+        fid = instantiate(cfg.problem.data_fidelity)
     # config sigma is quoted in each operator's standard convention;
     # op.noise_scale maps it into the [0,1] pipeline (see operators/base.py)
     for obj in (noise, fid):

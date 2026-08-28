@@ -1,6 +1,7 @@
 from .base import Operator, LinearOperator, register_operator, get_operator
 from .noise import (NoiseModel, GaussianNoise, HeteroGaussianNoise, PoissonNoise,
-                    PoissonNoiseSigned)
+                    PoissonNoiseSigned, MixedPoissonGaussianNoise,
+                    MixedPoissonGaussianNoiseSigned)
 from .linear import DownSampling, Inpainting, GaussianBlur, MotionBlur
 from .nonlinear import PhaseRetrieval, NonlinearBlur, HighDynamicRange
 from .navier_stokes import NavierStokes

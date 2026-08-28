@@ -1,0 +1,12 @@
+# Additive Gaussian measurement noise + least-squares fidelity — the default
+# pair for most problems. Reads per-problem scalars: `noise_level`
+# (measurement std; the operator's noise_scale still applies in main.py) and
+# `fid_sigma` (LS scaling — tied to noise_level, or a literal 1.0 for
+# noiseless tasks where 1/0^2 would blow up). Each problem selects its pair
+# in its defaults list; swap from the CLI with e.g. `noise=poisson_signed`.
+model:
+  _target_: operators.GaussianNoise
+  sigma: ${problem.noise_level}
+fidelity:
+  _target_: functionals.GaussianLS
+  sigma: ${problem.fid_sigma}

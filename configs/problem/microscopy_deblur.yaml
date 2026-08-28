@@ -3,7 +3,18 @@
 # sigma is quoted on that [-1,1] space directly, hence noise_scale 1.0; the
 # field is unclamped in pipeline terms (x_range null) so 'box' constraints
 # no-op. Prior: pretrain=microscopy (identity space).
+# Noise is a composable group (configs/noise/): the default here is mixed
+# Poisson shot + Gaussian read noise (low-light camera model, ~100 peak
+# photons, sigma_read 0.01 on [0,1] intensities). Swap from the CLI:
+#   noise=gaussian         additive Gaussian (noise_level below)
+#   noise=poisson_signed   pure DPS Poisson (InverseBench microscopy-deblur-poisson)
+defaults:
+  - /noise@_global_.noise: poisson_gaussian_signed
+  - _self_
 name: microscopy_deblur
+noise_level: 0.05          # noise=gaussian: std on the [-1,1] microscopy space
+fid_sigma: ${.noise_level}
+photon_rate: 0.392         # poisson family: ~100 peak photons
 operator:
   _target_: operators.GaussianBlur
   kernel_size: 61
@@ -14,12 +25,6 @@ operator:
   noise_scale: 1.0
   x_range: null
   device: ${device}
-noise:
-  _target_: operators.GaussianNoise
-  sigma: 0.05
-data_fidelity:
-  _target_: functionals.GaussianLS
-  sigma: ${problem.noise.sigma}
 data:
   _target_: datasets.MicroscopyDataset
   root: /groups/showard/hchen27/InverseBench/datasets/microscopy

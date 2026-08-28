@@ -23,6 +23,7 @@ bash download.sh                 # one-time: KernelWizard ckpt for nonlinear_blu
 python main.py problem=gaussian_blur algorithm=fista exp_name=demo
 python main.py problem=gaussian_blur_poisson algorithm=rl
 python main.py problem=phase_retrieval algorithm=lm
+python main.py problem=microscopy_deblur noise=poisson_signed algorithm=fista  # swap the noise/fidelity pair
 bash scripts/run_all.sh          # full problems x algorithms sweep
 python scripts/test_adjoints.py  # adjoint dot-tests + grad/prox checks
 python scripts/test_diffusion.py # load + sample every diffusion prior (CPU)
@@ -62,6 +63,24 @@ noise seeding, and solvers stay real:
 shapes, adjoint dot-tests, vjp checks, and cross-checks against the
 InverseBench implementations (NS bit-identical; scatter/MRI to float32
 rounding). FWI/blackhole SKIP cleanly when their setup is missing.
+
+**Noise can be a composable config group** (`configs/noise/`): a problem
+opts in by selecting a noise/fidelity pair in its defaults list
+(`- /noise@_global_.noise: <option>`) plus the scalars the pairs read
+(`noise_level`/`fid_sigma`, `photon_rate`); the pair is then swappable from
+the CLI (`noise=<option>`). main.py instantiates from `cfg.noise` when
+present and falls back to the problem's inline blocks otherwise (all other
+problems keep those). Currently adopted by `microscopy_deblur`, whose
+default is the low-light camera model:
+
+| option | noise -> fidelity | convention |
+|---|---|---|
+| `poisson_gaussian_signed` | MixedPoissonGaussianNoiseSigned -> MixedPGLSSigned | mixed Poisson shot + Gaussian read noise on [-1,1] (microscopy default; ~100 peak photons + `sigma_read` 0.01, overridable via `noise.model.sigma_read=`); fidelity is the standard data-fixed-variance Gaussian approximation (quadratic, closed-form prox) |
+| `poisson_signed` | PoissonNoiseSigned -> PoissonNLLSigned | pure DPS [-1,1] Poisson (`photon_rate` 0.392 = ~100 peak photons; bit-identical draws to InverseBench's microscopy-deblur-poisson). rl skips by compat |
+| `gaussian` | GaussianNoise -> GaussianLS | additive Gaussian (`noise_level`/`fid_sigma`) |
+
+The [0,1] image-convention classes (`MixedPoissonGaussianNoise` ->
+`MixedPGLS`) exist in code for the FFHQ tasks as well.
 
 ## Solvers (design groups G1–G9)
 

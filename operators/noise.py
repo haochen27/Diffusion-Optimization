@@ -51,6 +51,45 @@ class PoissonNoiseSigned(NoiseModel):
         return ((counts / peak) * 2.0 - 1.0).clamp(-1.0, 1.0).to(y0.device)
 
 
+class MixedPoissonGaussianNoise(NoiseModel):
+    """Camera model on [0,1] intensities: Poisson shot noise plus additive
+    Gaussian read noise, y = Poisson(scale * H(x)) / scale + sigma_read * n.
+    `scale` = photons per unit intensity; `sigma_read` in intensity units."""
+
+    def __init__(self, scale=100.0, sigma_read=0.01):
+        self.scale = scale
+        self.sigma_read = sigma_read
+
+    def sample(self, y0, generator=None):
+        device = generator.device if generator is not None else y0.device
+        rate = (torch.clamp(y0, min=0.0) * self.scale).to(device)
+        counts = torch.poisson(rate, generator=generator)
+        n = torch.randn(y0.shape, generator=generator, device=device,
+                        dtype=y0.dtype)
+        return (counts / self.scale + self.sigma_read * n).to(y0.device)
+
+
+class MixedPoissonGaussianNoiseSigned(NoiseModel):
+    """Mixed Poisson + Gaussian read noise in the DPS [-1, 1] convention:
+    shot noise at lam = 255*rate*(y+1)/2 plus read noise of std `sigma_read`
+    (quoted on [0,1] intensities), mapped back and clamped to [-1, 1]."""
+
+    def __init__(self, rate=0.392, sigma_read=0.01, eps=1e-8):
+        self.rate = float(rate)
+        self.sigma_read = sigma_read
+        self.eps = float(eps)
+
+    def sample(self, y0, generator=None):
+        device = generator.device if generator is not None else y0.device
+        peak = 255.0 * self.rate
+        lam = (((y0 + 1.0) * 0.5).clamp(min=self.eps) * peak).to(device)
+        counts = torch.poisson(lam, generator=generator)
+        n = torch.randn(y0.shape, generator=generator, device=device,
+                        dtype=y0.dtype)
+        u = counts / peak + self.sigma_read * n
+        return (u * 2.0 - 1.0).clamp(-1.0, 1.0).to(y0.device)
+
+
 class HeteroGaussianNoise(NoiseModel):
     """Per-measurement Gaussian noise: y = H(x) + sigma_i * n, with the sigma
     vector loaded from a setup export (black hole: per-visibility thermal

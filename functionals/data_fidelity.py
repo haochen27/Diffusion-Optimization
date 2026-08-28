@@ -131,3 +131,61 @@ class PoissonNLLSigned(DataFidelity):
     def prox(self, z, y, tau):
         u = self._p.prox(self._u(z), self._u(y).clamp(0.0, 1.0), tau / 4.0)
         return 2.0 * u - 1.0
+
+
+class MixedPGLS(DataFidelity):
+    """Mixed Poisson-Gaussian likelihood on [0,1] intensities, in the
+    standard Gaussian approximation with data-fixed weights (pairs with
+    operators.MixedPoissonGaussianNoise):
+
+        D = 1/2 sum_i (z_i - y_i)^2 / v_i,   v_i = max(y_i, 0)/scale + sigma_read^2
+
+    Freezing the variance at the data y keeps D quadratic in z (convex,
+    closed-form prox), the usual practice for mixed shot/read noise."""
+    has_prox = True
+
+    def __init__(self, scale=100.0, sigma_read=0.01, eps=1e-8):
+        self.scale = scale
+        self.sigma_read = sigma_read
+        self.eps = eps
+
+    def _var(self, y):
+        return torch.clamp(y, min=0.0) / self.scale + self.sigma_read ** 2 + self.eps
+
+    def value(self, z, y):
+        return (((z - y) ** 2) / self._var(y)).flatten(1).sum(-1) / 2
+
+    def grad(self, z, y):
+        return (z - y) / self._var(y)
+
+    def prox(self, z, y, tau):
+        a = tau / self._var(y)
+        return (z + a * y) / (1 + a)
+
+
+class MixedPGLSSigned(DataFidelity):
+    """MixedPGLS in the DPS [-1, 1] convention (pairs with
+    operators.MixedPoissonGaussianNoiseSigned): delegates on the mapped
+    intensities u = (t+1)/2 with the same chain factors as PoissonNLLSigned
+    (grad x 1/2, prox tau/4). `rate` follows the 255*rate peak-count
+    convention; sigma_read quoted on [0,1] intensities."""
+    has_prox = True
+
+    def __init__(self, rate=0.392, sigma_read=0.01, eps=1e-8):
+        self.rate = float(rate)
+        self._p = MixedPGLS(scale=255.0 * self.rate, sigma_read=sigma_read,
+                            eps=eps)
+
+    @staticmethod
+    def _u(t):
+        return (t + 1.0) * 0.5
+
+    def value(self, z, y):
+        return self._p.value(self._u(z), self._u(y).clamp(0.0, 1.0))
+
+    def grad(self, z, y):
+        return 0.5 * self._p.grad(self._u(z), self._u(y).clamp(0.0, 1.0))
+
+    def prox(self, z, y, tau):
+        u = self._p.prox(self._u(z), self._u(y).clamp(0.0, 1.0), tau / 4.0)
+        return 2.0 * u - 1.0
