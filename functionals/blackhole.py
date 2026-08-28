@@ -42,6 +42,12 @@ class BlackHoleChi2(DataFidelity):
         vis = torch.view_as_complex(t.contiguous().float())
         return vis[:, :-1], vis[:, -1].real     # visibilities, flux
 
+    def _migrate(self, device):
+        # index/sigma constants load on CPU; move them once to the compute device
+        if self.cp_index.device != device:
+            for name in ('_sig', 'cp_index', 'cp_conj', 'camp_index', 'camp_conj'):
+                setattr(self, name, getattr(self, name).to(device))
+
     def _closures(self, vis):
         i123 = _pick(vis, self.cp_index, self.cp_conj[None])
         cp = torch.angle(i123.prod(dim=-1))
@@ -51,9 +57,10 @@ class BlackHoleChi2(DataFidelity):
         return cp, i123.abs(), camp, j1234
 
     def value(self, z, y):
+        self._migrate(z.device)
         vis_z, flux_z = self._split(z)
         vis_y, flux_y = self._split(y)
-        sig = self._sig.to(z.device)
+        sig = self._sig
 
         cp_z, _, camp_z, _ = self._closures(vis_z)
         cp_y, mag_y, camp_y, jmag_y = self._closures(vis_y)
