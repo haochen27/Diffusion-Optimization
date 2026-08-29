@@ -47,9 +47,13 @@ class DiffOps(Solver):
                  annealing=None, diffusion=None, sigma_bar=1.0, sde=False,
                  beta=1.0, num_candidates=1,
                  cand_band=(2.0, 30.0), inner_tail=None, tail_sigma=0.0,
-                 **kwargs):
+                 clamp_anchor=True, **kwargs):
         super().__init__(forward_op, data_fidelity, **kwargs)
         self.pretrain = pretrain
+        # clamp_anchor=False: hand the inner the raw denoiser output (overshoot
+        # outside the box allowed, as in InverseBench DAPSppPoisson); the final
+        # box projection still applies. True (default) since 906f7f2.
+        self.clamp_anchor = clamp_anchor
         # prior-space -> pipeline-space affine: x = u * scale + shift, with an
         # optional pipeline box. Absent `space:` block = legacy [-1,1] -> [0,1]
         # DDPM convention; science priors are identity (datasets emit the
@@ -149,7 +153,7 @@ class DiffOps(Solver):
         # denoiser overshoot outside it would start the inner where saturating
         # operators (hdr) have zero gradient, stranding unconstrained inners
         anchor = u0hat * self._scale + self._shift
-        if self._box is not None:
+        if self._box is not None and self.clamp_anchor:
             anchor = anchor.clamp(*self._box)
         # 1/scale^2 is the Jacobian of the prior->pipeline range change of
         # ||u - u0hat||^2 / (2 sigma^2)  (= 4 for the [-1,1] -> [0,1] map)
@@ -158,6 +162,7 @@ class DiffOps(Solver):
                                    and sigma <= self.tail_sigma) else self.inner)
         inn.reg.anchor = anchor
         inn.reg.mu = lam_t
+        inn.sigma_t = float(sigma)   # anneal noise level, for sigma-aware inner rules
         if inn is self.inner:
             self._set_inner_step(L_data, lam_t)
         return inn.solve(y, x_init=anchor), lam_t

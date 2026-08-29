@@ -55,7 +55,12 @@ class RichardsonLucy(Solver):
         self.extras = {}
 
     def _sigma_t(self):
-        """Anneal noise level implied by the anchored regularizer (None if absent)."""
+        """Anneal noise level for the auto rule: set by DiffOps per level
+        (`sigma_t`), else inferred from the anchor weight (exact only for
+        scale-1 priors: lam_t = beta/(scale^2 sigma_t^2)); None if absent."""
+        s = getattr(self, 'sigma_t', None)
+        if s is not None:
+            return float(s)
         reg = self.reg
         if type(reg).__name__ == 'Anchored' and getattr(reg, 'mu', 0) > 0:
             return float(reg.mu) ** -0.5
