@@ -5,4 +5,7 @@ method:
   log_every: 10
   tv_lam: 0.0          # > 0 => TV-MAP multiplicative variant
   num_subsets: 1       # > 1 => OSEM (interleaved pixel subsets)
+  alpha_mode: auto     # damped step x <- x*m^alpha; auto = trust-region alpha_t=min(1, alpha_c*sigma_t/delta_t)
+  alpha_c: 0.05        #   (inert standalone: no anneal sigma_t => classic alpha=1); fixed => alpha below
+  alpha: 1.0
   constraint: box

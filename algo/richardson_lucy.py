@@ -29,7 +29,7 @@ class RichardsonLucy(Solver):
     supported_fidelities = {'PoissonNLL'}
 
     def __init__(self, forward_op, data_fidelity, tv_lam=0.0, num_subsets=1,
-                 eps=1e-8, alpha=1.0, alpha_mode='fixed', alpha_c=0.05,
+                 eps=1e-8, alpha=1.0, alpha_mode='auto', alpha_c=0.05,
                  alpha_max=1.0, mult_clamp=(0.1, 10.0), **kwargs):
         super().__init__(forward_op, data_fidelity, **kwargs)
         self.tv_lam = tv_lam
@@ -40,8 +40,11 @@ class RichardsonLucy(Solver):
         # (alpha=1 = exact EM, guaranteed likelihood ascent; <1 only slows it —
         # no divergence, nonnegativity kept), unlike the additive lr of
         # Langevin/gradient data steps whose scale is task-dependent.
+        #   alpha_mode 'auto' (DEFAULT since 2026-08-29): trust-region rule tied
+        #       to the anneal noise level; without an outer sigma_t (standalone RL)
+        #       it reduces to the classic undamped update.
         #   alpha_mode 'fixed': alpha as given (1.0 = the classic update).
-        #   alpha_mode 'auto' : trust-region rule tied to the anneal noise level
+        #   auto rule:
         #       alpha_t = min(alpha_max, alpha_c * sigma_t / delta_t),
         #       delta_t = RMS of the full-step change x*(m-1) in prior units,
         #       sigma_t recovered from the anchor weight (lam_t = 1/sigma_t^2)

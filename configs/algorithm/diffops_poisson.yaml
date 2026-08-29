@@ -1,0 +1,15 @@
+# DiffOps frozen preset — FFHQ Poisson deblur (frozen 2026-08-29, default recipe).
+# RL inner x1 with the auto-damped step (alpha_c 0.05, true sigma_t from the anneal —
+# commit 0ebe237), beta 1, anneal 50, RK4x1, no TV, PoissonNoise clamp. Matched-id
+# results vs InverseBench-local DiffRL (same 100 ids): 100 photons 26.40/0.736/0.202
+# (L 27.64/0.782/0.177), 10 photons 24.25/0.692/0.272 (L 24.88/0.732/0.261), 2.8 s/img (2x faster).
+# Use with problem=gaussian_blur_poisson (scale 100) or problem.noise.scale=10.2 (10 photons).
+defaults:
+  - diffops
+  - _self_
+method:
+  pretrain: ffhq256
+  beta: 1.0
+  inner:
+    _target_: algo.richardson_lucy.RichardsonLucy
+    num_iters: 1
