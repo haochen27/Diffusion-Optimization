@@ -147,7 +147,10 @@ class KernelBlur(_Blur):
     (exact FFT adjoint) — `padding_mode=reflect` reproduces theirs."""
 
     def __init__(self, kernel_path, resolution=512, padding_mode='circular',
-                 num_channels=1, device='cpu', **kwargs):
+                 num_channels=1, device='cpu', kernel_size=None, intensity=None,
+                 **kwargs):
+        # kernel_size / intensity: inherited Gaussian-blur keys when a problem
+        # config swaps the operator via Hydra merge — the kernel file defines both
         path = str(kernel_path)
         if path.endswith('.npy'):
             k = np.load(path).astype(np.float32)
