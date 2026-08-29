@@ -1,0 +1,11 @@
+# DiffOps frozen preset — microscopy Poisson deblur, 100 photons (2026-08-29).
+# diffops_poisson recipe with the microscopy prior and alpha_c=0.1: the microscopy
+# prior wants a 2x larger trust radius than FFHQ (n=10 ladder: 0.05 23.03, 0.075 24.43,
+# 0.1 24.66, >=0.15 = undamped 24.68 / 0.834). Pair with problem=microscopy_poisson.
+defaults:
+  - diffops_poisson
+  - _self_
+method:
+  pretrain: microscopy
+  inner:
+    alpha_c: 0.1

@@ -1,0 +1,6 @@
+# microscopy_poisson at the 10-photon regime (rate 0.04 = peak 10.2 counts).
+defaults:
+  - microscopy_poisson
+  - _self_
+name: microscopy_poisson10
+photon_rate: 0.04

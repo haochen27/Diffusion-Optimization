@@ -1,0 +1,9 @@
+# DiffOps frozen preset — microscopy Poisson deblur, 10 photons (2026-08-29): alpha_c=0.075
+# (n=10 ladder peak 21.67/0.740; 0.1 21.59; >=0.15 = undamped 21.54/0.744). Pair with
+# problem=microscopy_poisson10.
+defaults:
+  - diffops_micro
+  - _self_
+method:
+  inner:
+    alpha_c: 0.075

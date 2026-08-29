@@ -1,0 +1,8 @@
+# microscopy_deblur in the InverseBench pure-Poisson convention (noise=poisson_signed,
+# [-1,1] signed Poisson, bit-identical draws), 100-photon regime (rate 0.392).
+defaults:
+  - microscopy_deblur
+  - override /noise@_global_.noise: poisson_signed
+  - _self_
+name: microscopy_poisson
+photon_rate: 0.392
