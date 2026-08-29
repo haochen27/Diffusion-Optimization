@@ -1,0 +1,14 @@
+# DiffOps frozen preset — EHT black-hole imaging, real obs @ ratio 0.03 (2026-08-29).
+# Closure-RML inner (L-BFGS x10 on closure chi^2), beta 1: beta inert over
+# 0.01-10 and harmful above; budgets flat. full100 aligned PSNR 24.05 / chi2
+# 0.93 / 0.62 at 2.8 s/img (PnP-DM 24.09, DAPS 23.34, DPS 25.01).
+# Pair with problem.operator.setup_path=checkpoints/blackhole/bh_setup_real.pt.
+defaults:
+  - diffops
+  - _self_
+method:
+  pretrain: blackhole
+  beta: 1.0
+  inner:
+    _target_: algo.lbfgs.LBFGS
+    num_iters: 10

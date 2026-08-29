@@ -1,0 +1,13 @@
+# DiffOps frozen preset — linear inverse scattering, 360 receivers (2026-08-29).
+# CGLS inner, CG x20, beta 1 (interior optimum): full100 38.02 / 0.965 at 10.4
+# s/img (paper best RED-diff 36.56). Fast point: inner.num_iters=5 beta=0.01
+# (37.0 at 4.1 s/img; beta plateau <= 0.1 at that depth).
+defaults:
+  - diffops
+  - _self_
+method:
+  pretrain: inv_scatter
+  beta: 1.0
+  inner:
+    _target_: algo.cg.CG
+    num_iters: 20

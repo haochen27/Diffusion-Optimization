@@ -1,0 +1,13 @@
+# DiffOps frozen preset — multi-coil MRI knee x4 raw (frozen 2026-08-29).
+# SENSE-CG inner, CG x2, beta 0.001: validation grid peak 29.07 (vs 24.84 at
+# beta 1 / CG x20); full96 test 28.02 / 0.661 at 4.6 s/img (DAPS 28.77, PnP-DM
+# 27.88, RED-diff 28.74, Wavelet+l1 26.47). Run with batch_size=1.
+defaults:
+  - diffops
+  - _self_
+method:
+  pretrain: mri_knee
+  beta: 0.001
+  inner:
+    _target_: algo.cg.CG
+    num_iters: 2
