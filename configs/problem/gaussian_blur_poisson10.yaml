@@ -1,0 +1,8 @@
+# gaussian_blur_poisson at the 10-PHOTON regime: peak 10.2 counts = InverseBench
+# rate 0.04 (255*0.04), same blur / clamp / evaluator as gaussian_blur_poisson.
+defaults:
+  - gaussian_blur_poisson
+  - _self_
+name: gaussian_blur_poisson10
+noise:
+  scale: 10.2

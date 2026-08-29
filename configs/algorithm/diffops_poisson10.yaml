@@ -1,0 +1,10 @@
+# DiffOps frozen preset — FFHQ Poisson deblur at 10 PHOTONS (user decision 2026-08-29):
+# diffops_poisson with the tighter trust radius alpha_c=0.025 (visually cleanest on the
+# 10-image ladder; c ladder: 0.025 23.16/0.639/0.286, 0.035 23.76/0.658/0.270, 0.05 23.96/0.662/0.276).
+# Pair with problem=gaussian_blur_poisson10.
+defaults:
+  - diffops_poisson
+  - _self_
+method:
+  inner:
+    alpha_c: 0.025
