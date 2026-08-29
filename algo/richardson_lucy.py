@@ -26,7 +26,11 @@ class RichardsonLucy(Solver):
                 'A5 EM', 'B0 early-stop / B2 TV-MAP')
     requires_linear = True
     requires_nonneg_operator = True
-    supported_fidelities = {'PoissonNLL'}
+    # PoissonNLLSigned (the InverseBench [-1,1] Poisson convention, science
+    # pipelines): the EM step runs on intensities u = (x+1)/2 with
+    # H01(u) = (H(x)+1)/2 — exact for a normalized kernel (H 1 = 1) — and maps
+    # back, exactly as InverseBench's DAPSppPoisson RL step does.
+    supported_fidelities = {'PoissonNLL', 'PoissonNLLSigned'}
 
     def __init__(self, forward_op, data_fidelity, tv_lam=0.0, num_subsets=1,
                  eps=1e-8, alpha=1.0, alpha_mode='auto', alpha_c=0.05,
@@ -81,9 +85,19 @@ class RichardsonLucy(Solver):
         return self.alpha
 
     def solve(self, y, x_init=None):
-        scale, b = self.fid.scale, self.fid.b
+        signed = type(self.fid).__name__ == 'PoissonNLLSigned'
+        if signed:   # [-1,1] convention: intensities u=(x+1)/2, counts at 255*rate
+            pf = self.fid._p
+            scale, b = pf.scale, pf.b
+            y = ((y + 1.0) * 0.5).clamp(min=0.0)
+            fwd = lambda u: ((self.op(u * 2.0 - 1.0) + 1.0) * 0.5).clamp(min=0.0)
+        else:
+            scale, b = self.fid.scale, self.fid.b
+            fwd = self.op
         c = scale * y
         x = self.default_init(y) if x_init is None else x_init.clone()
+        if signed:
+            x = (x + 1.0) * 0.5
         x = x.clamp(min=1e-3)
         S = max(1, self.num_subsets)
         if S == 1:
@@ -95,7 +109,7 @@ class RichardsonLucy(Solver):
         Ht1 = [self.op.adjoint(m).clamp(min=0.0) for m in masks]
         for k in range(self.num_iters):
             for m, h in zip(masks, Ht1):
-                rate = scale * self.op(x) + b
+                rate = scale * fwd(x) + b
                 ratio = m * c / rate.clamp(min=self.eps)
                 denom = h.clone()
                 if self.tv_lam > 0:
@@ -110,5 +124,5 @@ class RichardsonLucy(Solver):
                 a = self._alpha_for(x, mult)
                 x = x * (mult if a == 1.0 else mult.clamp(min=self.eps) ** a)
                 x = x.clamp(min=0.0)
-            self.log_iter(k, x, y)
-        return self.project(x)
+            self.log_iter(k, x * 2.0 - 1.0 if signed else x, y * 2.0 - 1.0 if signed else y)
+        return self.project(x * 2.0 - 1.0 if signed else x)

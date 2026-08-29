@@ -87,12 +87,19 @@ class MicroscopyDataset(Dataset):
     (x / 32767.5 - 1, the microscopy prior's trained space). Filenames are
     not numeric, so ids are sorted-glob indices."""
 
-    def __init__(self, root, num_images=5, resolution=512):
-        self.paths = sorted(Path(root).glob('*.png'))[:num_images]
+    def __init__(self, root, num_images=5, resolution=512, id_list=None):
+        allp = sorted(Path(root).glob('*.png'))
+        # id_list: sorted-glob indices (as strings/ints) — matches the
+        # InverseBench ImageFolder index convention for the same directory
+        if id_list is not None:
+            self.paths = [allp[int(i)] for i in id_list]
+        else:
+            self.paths = allp[:num_images]
         if not self.paths:
             raise FileNotFoundError(f"no .png files under {root}")
         self.resolution = resolution
-        self.id_list = [str(i) for i in range(len(self.paths))]
+        self.id_list = ([str(int(i)) for i in id_list] if id_list is not None
+                        else [str(i) for i in range(len(self.paths))])
 
     def __len__(self):
         return len(self.paths)
