@@ -136,6 +136,34 @@ class GaussianBlur(_Blur):
                          num_channels, device, **kwargs)
 
 
+@register_operator(name='kernel_blur')
+class KernelBlur(_Blur):
+    """Blur with a measured / simulated PSF loaded from disk (.npy or .tif):
+    non-negative, sum-normalized, odd-sized square kernel — e.g. the
+    diffraction-limited microscopy PSFs of the diffusion-prior project
+    (psf_kernels/{confocal_NA1.4_525nm, two_photon_NA0.8_800nm, NA1.05_650nm}.npy,
+    63x63 at 65 nm/px, psf-generator). Same conv/FFT machinery as GaussianBlur;
+    the source project convolves with ReflectionPad, ours defaults to circular
+    (exact FFT adjoint) — `padding_mode=reflect` reproduces theirs."""
+
+    def __init__(self, kernel_path, resolution=512, padding_mode='circular',
+                 num_channels=1, device='cpu', **kwargs):
+        path = str(kernel_path)
+        if path.endswith('.npy'):
+            k = np.load(path).astype(np.float32)
+        else:
+            from PIL import Image
+            k = np.array(Image.open(path)).astype(np.float32)
+        if k.ndim != 2 or k.shape[0] != k.shape[1] or k.shape[0] % 2 == 0:
+            raise ValueError(f"PSF kernel must be odd square 2D, got {k.shape}")
+        k = np.clip(k, 0.0, None)
+        if k.sum() <= 0:
+            raise ValueError(f"PSF kernel {path} has non-positive sum")
+        self.kernel_path = path
+        super().__init__(torch.from_numpy(k), resolution, padding_mode,
+                         num_channels, device, **kwargs)
+
+
 @register_operator(name='motion_blur')
 class MotionBlur(_Blur):
     def __init__(self, kernel_size=61, intensity=0.5, resolution=256, seed=0,

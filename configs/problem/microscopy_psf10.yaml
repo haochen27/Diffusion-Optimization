@@ -1,0 +1,6 @@
+# microscopy_psf at 10 photons (rate 0.04).
+defaults:
+  - microscopy_psf
+  - _self_
+name: microscopy_psf10
+photon_rate: 0.04

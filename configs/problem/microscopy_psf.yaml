@@ -1,0 +1,18 @@
+# microscopy_poisson with a REAL diffraction-limited PSF instead of the synthetic Gaussian
+# (kernels from ~/group_hchen27/diffusion-prior/psf_kernels, 63x63 @ 65 nm/px, sum=1):
+#   confocal_NA1.4_525nm.npy | two_photon_NA0.8_800nm.npy | NA1.05_650nm.npy
+# Select with problem.operator.kernel_path=... ; 100 photons (rate 0.392). Same evaluator,
+# same poisson_signed convention, circular padding (source project: reflect).
+defaults:
+  - microscopy_poisson
+  - _self_
+name: microscopy_psf
+operator:
+  _target_: operators.KernelBlur
+  kernel_path: /users/hchen27/group_hchen27/diffusion-prior/psf_kernels/two_photon_NA0.8_800nm.npy
+  resolution: 512
+  num_channels: 1
+  padding_mode: circular
+  noise_scale: 1.0
+  x_range: null
+  device: ${device}
