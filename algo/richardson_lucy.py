@@ -29,11 +29,48 @@ class RichardsonLucy(Solver):
     supported_fidelities = {'PoissonNLL'}
 
     def __init__(self, forward_op, data_fidelity, tv_lam=0.0, num_subsets=1,
-                 eps=1e-8, **kwargs):
+                 eps=1e-8, alpha=1.0, alpha_mode='fixed', alpha_c=0.05,
+                 alpha_max=1.0, mult_clamp=(0.1, 10.0), **kwargs):
         super().__init__(forward_op, data_fidelity, **kwargs)
         self.tv_lam = tv_lam
         self.num_subsets = num_subsets
         self.eps = eps
+        # Damped (relaxed) RL: x <- x * m^alpha, m the multiplicative EM factor
+        # clamped to mult_clamp. alpha is a dimensionless log-space step
+        # (alpha=1 = exact EM, guaranteed likelihood ascent; <1 only slows it —
+        # no divergence, nonnegativity kept), unlike the additive lr of
+        # Langevin/gradient data steps whose scale is task-dependent.
+        #   alpha_mode 'fixed': alpha as given (1.0 = the classic update).
+        #   alpha_mode 'auto' : trust-region rule tied to the anneal noise level
+        #       alpha_t = min(alpha_max, alpha_c * sigma_t / delta_t),
+        #       delta_t = RMS of the full-step change x*(m-1) in prior units,
+        #       sigma_t recovered from the anchor weight (lam_t = 1/sigma_t^2)
+        #       — the data step never perturbs the anchor by more than
+        #       alpha_c*sigma_t (InverseBench DAPSppPoisson `rl_alpha_mode=auto`,
+        #       c frozen at 0.05 there). Falls back to 'fixed' without an anchor.
+        assert alpha_mode in ('fixed', 'auto')
+        self.alpha, self.alpha_mode = alpha, alpha_mode
+        self.alpha_c, self.alpha_max = alpha_c, alpha_max
+        self.mult_clamp = tuple(mult_clamp) if mult_clamp else None
+        self.extras = {}
+
+    def _sigma_t(self):
+        """Anneal noise level implied by the anchored regularizer (None if absent)."""
+        reg = self.reg
+        if type(reg).__name__ == 'Anchored' and getattr(reg, 'mu', 0) > 0:
+            return float(reg.mu) ** -0.5
+        return None
+
+    def _alpha_for(self, x, mult):
+        if self.alpha_mode == 'auto':
+            sigma = self._sigma_t()
+            if sigma is not None:
+                # prior space is [-1,1] for a [0,1] pipeline: RMS x 2
+                delta = 2.0 * float((x * (mult - 1.0)).pow(2).mean().sqrt())
+                a = min(self.alpha_max, self.alpha_c * sigma / (delta + self.eps))
+                self.extras['alpha'] = a
+                return a
+        return self.alpha
 
     def solve(self, y, x_init=None):
         scale, b = self.fid.scale, self.fid.b
@@ -59,7 +96,11 @@ class RichardsonLucy(Solver):
                     # each subset carries ~1/S of the likelihood, so the
                     # penalty is scaled to match
                     denom = denom - (self.tv_lam / S) * div2d(g / mag)
-                x = x * self.op.adjoint(ratio) / denom.clamp(min=self.eps)
+                mult = self.op.adjoint(ratio) / denom.clamp(min=self.eps)
+                if self.mult_clamp is not None:
+                    mult = mult.clamp(*self.mult_clamp)
+                a = self._alpha_for(x, mult)
+                x = x * (mult if a == 1.0 else mult.clamp(min=self.eps) ** a)
                 x = x.clamp(min=0.0)
             self.log_iter(k, x, y)
         return self.project(x)
