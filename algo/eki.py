@@ -40,13 +40,36 @@ class EKI(Solver):
     supported_fidelities = {'GaussianLS'}
 
     def __init__(self, forward_op, data_fidelity, num_particles=64, spread=None,
-                 spread_cap=0.1, patch=4, **kwargs):
+                 spread_cap=0.1, patch=4, ensemble='white', grf_alpha=4.0,
+                 grf_tau=3.0, **kwargs):
         super().__init__(forward_op, data_fidelity, **kwargs)
         self.num_particles = num_particles
         self.spread = spread          # None => 1/sqrt(anchor weight), capped
         self.spread_cap = spread_cap
         self.patch = patch            # 0 => global update (subspace-limited)
+        # ensemble anomalies: 'white' = N(0, spread^2 I); 'grf' = smooth
+        # Gaussian random field with spectral covariance (|k|^2 + tau^2)^-alpha
+        # (InverseBench EKI/EnKG prior for Navier-Stokes: alpha 4, tau 3),
+        # rescaled to unit std then x spread. White-noise anomalies are
+        # unphysical for PDE states (all energy at high k) and give a
+        # meaningless regression model of a chaotic forward map.
+        assert ensemble in ('white', 'grf')
+        self.ensemble = ensemble
+        self.grf_alpha, self.grf_tau = grf_alpha, grf_tau
         self.extras = {}
+
+    def _anomalies(self, J, shape, device):
+        """(J, C, H, W) unit-std random anomalies of the requested kind."""
+        C, H, W = shape
+        if self.ensemble == 'white':
+            return torch.randn(J, C, H, W, device=device)
+        k1 = torch.fft.fftfreq(H, d=1.0 / H, device=device).view(-1, 1)
+        k2 = torch.fft.fftfreq(W, d=1.0 / W, device=device).view(1, -1)
+        sqrt_eig = (k1 ** 2 + k2 ** 2 + self.grf_tau ** 2) ** (-self.grf_alpha / 2.0)
+        sqrt_eig[0, 0] = 0.0
+        xi = torch.randn(J, C, H, W, dtype=torch.complex64, device=device)
+        u = torch.fft.ifft2(sqrt_eig * xi).real
+        return u / u.flatten(1).std(dim=1).view(J, 1, 1, 1).clamp(min=1e-12)
 
     def check_compat(self):
         super().check_compat()
@@ -93,7 +116,7 @@ class EKI(Solver):
             spread = min(1.0 / w0 ** 0.5, self.spread_cap) if w0 else self.spread_cap
         J, T = self.num_particles, max(1, self.num_iters)
         s2 = self.fid.sigma ** 2
-        X = x0 + spread * torch.randn(J, *x0.shape[1:], device=x0.device)
+        X = x0 + spread * self._anomalies(J, x0.shape[1:], x0.device)
         eye = torch.eye(J, device=x0.device)
         ps = self.patch
         for k in range(T):

@@ -9,6 +9,9 @@ method:
   spread: null           # null => 1/sqrt(anchor weight), capped at spread_cap
   spread_cap: 0.1
   patch: 4               # localized Kalman on ps x ps patches; 0 = global (rank<=J)
+  ensemble: white        # white | grf (smooth Gaussian random field anomalies, PDE states)
+  grf_alpha: 4.0         # grf spectral decay (|k|^2+tau^2)^-alpha  (InverseBench NS prior: 4, 3)
+  grf_tau: 3.0
   log_every: 5
   lam: 0.0
   constraint: box

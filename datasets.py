@@ -16,8 +16,16 @@ from torch.utils.data import Dataset
 
 
 class FFHQDataset(Dataset):
-    def __init__(self, root, num_images=5, resolution=256):
-        self.paths = sorted(Path(root).glob('*.png'))[:num_images]
+    def __init__(self, root, num_images=5, resolution=256, id_list=None):
+        # id_list: explicit image ids (file stems) — overrides num_images; lets a
+        # run match another benchmark's exact sample set (e.g. source-L FFHQ-100)
+        if id_list is not None:
+            self.paths = [Path(root) / f'{i}.png' for i in id_list]
+            missing = [p for p in self.paths if not p.exists()]
+            if missing:
+                raise FileNotFoundError(f"{len(missing)} ids not under {root}: {missing[:3]}")
+        else:
+            self.paths = sorted(Path(root).glob('*.png'))[:num_images]
         if not self.paths:
             raise FileNotFoundError(f"no .png files under {root}")
         self.id_list = [p.stem for p in self.paths]
@@ -106,11 +114,16 @@ class MRIKneeLMDB(Dataset):
     0.99-quantile of |mvue|; maps (unscaled) and kspace (same mvue scaling)
     ride along for the operator's per-sample state."""
 
-    def __init__(self, root, num_images=10, image_size=(320, 320)):
+    def __init__(self, root, num_images=10, image_size=(320, 320), id_list=None):
         self.root = Path(root)
-        self.num_images = num_images
         self.image_size = tuple(image_size)
-        self.id_list = [str(i) for i in range(num_images)]
+        # id_list (explicit slice ids, overrides num_images) enables running
+        # specific slices, e.g. id-chunked benchmark jobs or a single figure slice
+        if id_list is not None:
+            self.id_list = [str(i) for i in id_list]
+        else:
+            self.id_list = [str(i) for i in range(num_images)]
+        self.num_images = len(self.id_list)
         self._txn = None
 
     def _open(self):

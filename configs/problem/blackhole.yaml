@@ -35,3 +35,4 @@ evaluator:
   shift: 0.5                      # beam-blurred chi^2 evaluator is not ported
   scale: 0.5
   with_ssim: true
+  align: true                     # + psnr_aligned: InverseBench's shift-search PSNR (their reported "PSNR")
