@@ -1,13 +1,22 @@
-# DiffOps frozen preset — linear inverse scattering, 360 receivers (2026-08-29).
-# CGLS inner, CG x20, beta 1 (interior optimum): full100 38.02 / 0.965 at 10.4
-# s/img (paper best RED-diff 36.56). Fast point: inner.num_iters=5 beta=0.01
-# (37.0 at 4.1 s/img; beta plateau <= 0.1 at that depth).
+# DiffOps frozen preset — linear inverse scattering, 360 receivers.
+# 2026-09-02 (v2): CG x20, beta 1, 50 levels, annealing sigma_min 0.01 (was 0.1, inherited from the
+# base diffops/DAPS default). Validation (inv-scatter-val n=10, benchmark-convention evaluator, noise
+# 7.07e-5 per real component = benchmark's complex 1e-4): 35.62 / 0.990, data-misfit ratio 0.97,
+# 101 NFE, 10.4 s/img — vs 32.80 / 0.858 / 0.84 at sigma_min 0.1. sigma_min below 0.01 under-fits
+# (prior trained to 0.002); beta 1 is the discrepancy-principle optimum; CG 50/100/200 = CG 20;
+# 200 levels gives 37.24 / 0.993 at 41 s/img (the quality point, not frozen here).
+# TEST n=100 (v2_full100_cgls): 35.81 / 0.989 at 10.4 s/img; CG x2: 28.71 / 0.945. Local reruns: RED-diff
+# 36.57 / 0.981 (24 s), DDNM 36.15 / 0.936 (35 s), DPS 32.01 / 0.850.
+# The pre-2026-09-01 numbers (38.02 / 0.965) used an evaluator remap that inflated PSNR ~6 dB and a
+# 2x-variance noise; see ref/writing/RESULT-SOURCES.md.
 defaults:
   - diffops
   - _self_
 method:
   pretrain: inv_scatter
   beta: 1.0
+  annealing:
+    sigma_min: 0.01
   inner:
     _target_: algo.cg.CG
     num_iters: 20

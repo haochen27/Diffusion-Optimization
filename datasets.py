@@ -166,11 +166,15 @@ class BlackHoleDataset(Dataset):
     """Black-hole LMDB ground truths: raw float64 (1, 64, 64), per-image
     max-normalized then mapped to [-1, 1] (the blackhole prior's space)."""
 
-    def __init__(self, root, num_images=100, resolution=64):
+    def __init__(self, root, num_images=100, resolution=64, id_list=None):
         self.root = str(root)
-        self.num_images = num_images
         self.resolution = resolution
-        self.id_list = [str(i) for i in range(num_images)]
+        if id_list is not None:  # explicit ids (list, or "3,2,35" string); overrides num_images
+            ids = id_list.split(',') if isinstance(id_list, str) else list(id_list)
+            self.id_list = [str(int(i)) for i in ids]
+        else:
+            self.id_list = [str(i) for i in range(num_images)]
+        self.num_images = len(self.id_list)
         self._env = None
 
     def __len__(self):

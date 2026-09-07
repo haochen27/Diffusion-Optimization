@@ -14,7 +14,7 @@ operator:
   device: ${device}
 noise:
   _target_: operators.GaussianNoise
-  sigma: 1.0e-4
+  sigma: 7.07e-5   # = 1e-4/sqrt(2) per REAL component. InverseBench adds sigma_noise*randn_like to a COMPLEX tensor (variance 1/2 per part), so its sigma 1e-4 is 7.07e-5 per component; ours (view_as_real) adds sigma per component. Was 1.0e-4 until 2026-09-01 -> 2x the benchmark noise variance (verified: our noise norm 1.21e-2 vs theirs 8.47e-3 on image 0)
 data_fidelity:
   _target_: functionals.GaussianLS
   sigma: ${problem.noise.sigma}
@@ -28,4 +28,5 @@ data:
 evaluator:
   _target_: eval.FieldEvaluator
   shift: 0.5
-  scale: 0.25   # PSNR remap: normalized permittivity ~[-2,2] -> [0,1]
+  with_ssim: true
+  scale: 0.5    # PSNR remap: pipeline field [-1,1] -> [0,1] = InverseBench unnormalize (x+1)/2, data_range 1. Was 0.25 until 2026-09-01 (assumed a [-2,2] span the targets never have) -> every stored scatter PSNR before that date is inflated ~6 dB vs the reference evaluator; re-score with ref/writing/tools/make_tab_scatter.py

@@ -1,13 +1,22 @@
-# DiffOps frozen preset — multi-coil MRI knee x4 raw (frozen 2026-08-29).
-# SENSE-CG inner, CG x2, beta 0.001: validation grid peak 29.07 (vs 24.84 at
-# beta 1 / CG x20); full96 test 28.02 / 0.661 at 4.6 s/img (DAPS 28.77, PnP-DM
-# 27.88, RED-diff 28.74, Wavelet+l1 26.47). Run with batch_size=1.
+# DiffOps frozen preset — multi-coil MRI knee, x4 (re-frozen 2026-09-02, v2).
+# sigma_min 0.01 (was 0.1, the base/DAPS default) and 50 levels for BOTH conditions:
+#   raw k-space : this preset as is (CG x2, beta 0.001)             — the model-mismatch recipe
+#   simulated   : + inner.num_iters=20 beta=0                        — the consistent-measurement recipe
+# Validation (official knee_val_lmdb slices 0-5), sigma_min 0.1 -> 0.01 at 50 levels:
+#   sim 33.32/0.833 -> 34.76/0.875 (+1.44 dB);  raw 29.07/0.708 -> 29.24/0.722 (+0.17 dB)
+#   (200 levels: sim 33.75 -> 35.81, raw 29.56 -> 29.62). Mechanism as on scattering: the final anchor /
+#   denoiser end point; it pays where measurements are model-consistent, is neutral under mismatch.
+# The sigma_min 0.1 cells (incl. the 200-level s200 runs) live in ours/multi_coil_mri/diffops/sigma_min_0.1/.
+# Earlier history: SENSE-CG CG x2 / beta 0.001 validation peak 29.07; sigma_min-0.1 test 28.02/0.661 raw.
 defaults:
   - diffops
   - _self_
 method:
   pretrain: mri_knee
   beta: 0.001
+  annealing:
+    num_steps: 50
+    sigma_min: 0.01
   inner:
     _target_: algo.cg.CG
     num_iters: 2
