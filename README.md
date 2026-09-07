@@ -1,18 +1,15 @@
-# DiffOps
-
-**Diffusion priors with classical optimization for imaging inverse problems.**
+# DiffOps: Efficiently Solving Diffusion Inverse Problems with Operator-Aware Optimization
 
 DiffOps combines pretrained diffusion models with interchangeable optimization
 steps for measurement consistency. Run the same solvers as classical baselines
 or inside the diffusion loop, using shared operators, datasets, and evaluation.
 
 [Installation](#installation) · [Quickstart](#quickstart) ·
-[Benchmarks](#benchmarks) · [Configuration](#configuration)
+[Running experiments](#running-experiments) · [Configuration](#configuration)
 
 ![Ground truth and DiffOps reconstructions for Gaussian deblurring, microscopy, MRI, and inverse scattering](docs/assets/overview.png)
 
-*Examples from four domains. Top: ground truth. Bottom: DiffOps. Each example
-is selected closest to its run's median PSNR.*
+*Examples from four domains. Top: ground truth. Bottom: DiffOps.*
 
 ## Overview
 
@@ -76,29 +73,18 @@ Results are saved under `exps/<problem>/<algorithm>/<exp_name>/`:
 `compare_<id>.png`, and per-image/aggregate scores in `metrics.json`.
 Existing results are reused; choose a new `exp_name` when changing settings.
 
-## Benchmarks
+## Running experiments
 
-Selected DiffOps results with 50 outer annealing levels and task-specific
-inner solvers. PSNR and SSIM are averages over the full evaluation set;
-results across different tasks use their respective evaluators.
-
-| Task | Inner solver | Images | PSNR ↑ | SSIM ↑ |
-|---|---|---:|---:|---:|
-| FFHQ Gaussian deblurring | FFT | 100 | 28.12 | 0.781 |
-| Microscopy, confocal PSF, 100 photons | RL × 1 | 100 | 26.24 | 0.843 |
-| Knee MRI, 4×, simulated k-space | CG × 20 | 96 | 32.86 | 0.819 |
-| Inverse scattering, 360 receivers | CG × 20 | 100 | 35.81 | 0.989 |
-
-Use the [benchmark presets](configs/benchmark/) to run these configurations:
+Use the [task presets](configs/benchmark/) for Gaussian deblurring,
+confocal microscopy, simulated MRI, and inverse scattering:
 
 ```bash
 python main.py +benchmark=gaussian_blur \
   problem.data.root=/path/to/ffhq device=cuda
 ```
 
-[Benchmark setup and commands](docs/BENCHMARKS.md) cover the four tasks,
-required assets, and evaluation conventions. [Result records](docs/results.json)
-provide the sample IDs and metrics behind this table and the figure.
+[Experiment setup and commands](docs/BENCHMARKS.md) cover the four tasks,
+required assets, and evaluation conventions.
 
 For a comparison of classical solvers on your images:
 

@@ -1,8 +1,8 @@
-# Running the selected benchmarks
+# Running experiments
 
-These four presets reproduce the configurations used for the selected results
-in the [README](../README.md). Each uses 50 outer levels and one RK4 interval
-for ODE denoising. Set up the datasets and checkpoints before running.
+These four presets configure Gaussian deblurring, confocal microscopy,
+simulated MRI, and inverse scattering. Each uses 50 outer levels and one RK4
+interval for ODE denoising. Set up the datasets and checkpoints before running.
 
 ## Data and checkpoints
 
@@ -21,7 +21,7 @@ Install `lmdb` for the MRI and scattering datasets.
 
 For microscopy, preserve the dataset's sorted PNG order: its `id_list` indexes
 that order, rather than selecting filename stems. The preset records the
-100-image subset used for the reported result. Provide the same confocal PSF
+100-image subset. Provide the specified confocal PSF
 to reproduce that condition; choosing another kernel defines a different run.
 
 ## Commands
@@ -58,10 +58,6 @@ output directory and `inference=false`.
 
 ## Evaluation
 
-The [result records](results.json) contain the full evaluation IDs, aggregate
-PSNR/SSIM, and representative figure IDs. These are completed runs, not a new
-benchmark execution performed when generating the README.
-
 - FFHQ uses 256 × 256 RGB images in `[0,1]`. The configured Gaussian sigma
   `0.05` becomes `0.025` in that space through the operator's noise scale.
 - Microscopy uses the signed Poisson model and evaluates images after mapping
@@ -70,7 +66,7 @@ benchmark execution performed when generating the README.
   measurements from the target and coil maps; it is a different condition
   from the default `diffops_mri` preset on stored scanner k-space.
 - Scattering uses `7.07e-5` noise per real component, evaluator shift and scale
-  `0.5`, and SSIM. The table uses the corrected evaluator convention.
+  `0.5`, and SSIM.
 
 See [eval.py](../eval.py) for the evaluator implementations. Per-task scores
 should be compared within the same dataset, measurements, and normalization.

@@ -5,6 +5,9 @@ __pycache__/
 # local Claude Code project instructions
 /CLAUDE.md
 
+# local paper result records
+/docs/results.json
+
 # experiment results (regenerable; kept on disk, not in git)
 # exps/ (B98), exps_a2/ (B50), exps_100/ (B192) and any future benchmark tree
 exps*/
