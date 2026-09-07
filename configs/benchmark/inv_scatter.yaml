@@ -1,0 +1,12 @@
+# @package _global_
+# Test fields 0-99; corrected complex-noise and evaluator conventions.
+defaults:
+  - override /problem: inv_scatter
+  - override /algorithm: diffops_scatter
+
+seed: 0
+batch_size: 1
+exp_name: benchmark_inv_scatter
+problem:
+  data:
+    num_images: 100

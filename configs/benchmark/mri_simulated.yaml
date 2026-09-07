@@ -1,0 +1,19 @@
+# @package _global_
+# Knee test slices 0-95, R=4, model-consistent measurements.
+defaults:
+  - override /problem: multi_coil_mri
+  - override /algorithm: diffops_mri
+
+seed: 0
+batch_size: 1
+exp_name: benchmark_mri_simulated
+problem:
+  operator:
+    measurement: simulate
+  data:
+    num_images: 96
+algorithm:
+  method:
+    beta: 0.0
+    inner:
+      num_iters: 20

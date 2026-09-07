@@ -1,0 +1,15 @@
+# @package _global_
+# Confocal NA 1.4 / 525 nm PSF, 100 photons, matched 100-image subset.
+defaults:
+  - override /problem: microscopy_psf
+  - override /algorithm: diffops_micro
+
+seed: 0
+batch_size: 1
+exp_name: benchmark_microscopy_confocal
+problem:
+  operator:
+    kernel_path: ???  # pass problem.operator.kernel_path=/path/to/confocal_NA1.4_525nm.npy
+  data:
+    num_images: 100
+    id_list: [0, 1, 3, 4, 5, 6, 9, 10, 11, 12, 13, 15, 16, 17, 20, 21, 22, 23, 24, 25, 27, 28, 29, 30, 32, 33, 36, 37, 38, 44, 45, 47, 48, 49, 50, 51, 53, 57, 58, 59, 61, 62, 63, 68, 69, 70, 71, 72, 73, 74, 75, 77, 78, 79, 81, 82, 83, 85, 86, 87, 88, 89, 92, 94, 96, 97, 99, 100, 102, 103, 105, 107, 108, 109, 111, 113, 115, 116, 118, 119, 120, 121, 122, 123, 124, 126, 128, 130, 131, 132, 134, 135, 138, 139, 140, 145, 146, 147, 148, 149]
