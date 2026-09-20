@@ -20,7 +20,7 @@ data_fidelity:
   sigma: ${problem.noise.sigma}
 data:
   _target_: datasets.LMDBDataset
-  root: /groups/showard/hchen27/InverseBench/datasets/inv-scatter-test
+  root: data/inv-scatter-test
   num_images: 10
   resolution: 128
   mean: 0.5

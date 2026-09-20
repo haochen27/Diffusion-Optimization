@@ -1,8 +1,7 @@
-# Black-hole (EHT) imaging: dense-visibility forward from a SYNTHESIZED
-# EHT2017 observation of M87 (run `python scripts/setup_blackhole.py` once
-# to build checkpoints/blackhole/bh_setup.pt — the InverseBench reference
-# obs.uvfits is not on this filesystem, so results are self-consistent but
-# not InverseBench-comparable). Pipeline x in [-1,1] (per-image max-norm);
+# Black-hole (EHT) imaging: dense-visibility forward from an EHT2017
+# observation of M87. Run `./download.sh --dataset blackhole`, then the
+# setup_blackhole.py command in README once to build
+# checkpoints/blackhole/bh_setup.pt. Pipeline x in [-1,1] (per-image max-norm);
 # y = complex visibilities + total flux as view_as_real (B, 832, 2). The
 # noise matches InverseBench noise_type='eht': per-visibility thermal noise
 # followed by station gain and atmospheric phase corruptions. The fidelity is
@@ -27,7 +26,7 @@ data_fidelity:
   w_flux: 0.5
 data:
   _target_: datasets.BlackHoleDataset
-  root: /groups/showard/hchen27/InverseBench/datasets/blackhole_test
+  root: data/blackhole/test
   num_images: 10
   resolution: 64
 evaluator:

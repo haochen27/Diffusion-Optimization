@@ -1,6 +1,6 @@
 # Black-hole (EHT) image prior (VP, SongUNet, 1ch @64).
 name: blackhole
-ckpt: /groups/showard/hchen27/InverseBench/checkpoints/blackhole-50k.pt
+ckpt: checkpoints/blackhole-50k.pt
 model:
   _target_: models.precond.VPPrecond
   model_type: SongUNet

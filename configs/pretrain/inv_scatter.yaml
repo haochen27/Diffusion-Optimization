@@ -1,7 +1,7 @@
 # Inverse-scattering permittivity prior (EDM, DhariwalUNet, 1ch @128).
 # Trained on fields normalized by mean 0.5, std 0.25.
 name: inv_scatter
-ckpt: /groups/showard/hchen27/InverseBench/checkpoints/inv-scatter-5m.pt
+ckpt: checkpoints/inv-scatter-5m.pt
 model:
   _target_: models.precond.EDMPrecond
   model_type: DhariwalUNet

@@ -2,7 +2,7 @@
 # Trained in [-1, 1] (DDPM convention) — DiffOps images are [0, 1]; conditional
 # solvers must convert at the boundary.
 name: ffhq256
-ckpt: /groups/showard/hchen27/InverseBench/checkpoints/ffhq256.pt
+ckpt: checkpoints/ffhq256.pt
 model:
   _target_: models.precond.VPPrecond
   model_type: ADM

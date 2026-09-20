@@ -4,7 +4,7 @@ DiffOps combines pretrained diffusion models with interchangeable optimization
 steps for measurement consistency. Run the same solvers as classical baselines
 or inside the diffusion loop, using shared operators, datasets, and evaluation.
 
-[Installation](#installation) · [Quickstart](#quickstart) ·
+[Installation](#installation) · [Downloads](#downloads) · [Quickstart](#quickstart) ·
 [Running experiments](#running-experiments) · [Configuration](#configuration)
 
 ![Ground truth and DiffOps reconstructions for Gaussian deblurring, microscopy, MRI, and inverse scattering](docs/assets/overview.png)
@@ -38,16 +38,64 @@ Use a PyTorch installation appropriate for your CPU or CUDA environment.
 On the project's cluster, `module load pytorch/2.9.1` provides the runtime.
 Science datasets stored in LMDB additionally require `python -m pip install lmdb`.
 
-Datasets and pretrained weights are not bundled. Before running:
+Datasets and pretrained weights are not bundled. Use `download.sh` for the
+published assets, or override `problem.data.root` and the `ckpt` entry in a
+[pretrain config](configs/pretrain/) to use existing files elsewhere.
 
-1. Set `problem.data.root` to your dataset directory. The image loader accepts
-   RGB PNGs with integer filenames such as `49000.png` and resizes them to
-   256 × 256. Science dataset formats are defined in [datasets.py](datasets.py).
-2. Set `ckpt` in the appropriate [pretrain config](configs/pretrain/) to the
-   matching model checkpoint. The science data and domain priors are available
-   through [InverseBench](https://github.com/devzhk/InverseBench).
-3. For measured-PSF microscopy or black-hole imaging, supply the kernel or
-   observation setup required by the [problem config](configs/problem/).
+## Downloads
+
+Download one prior or dataset by name; both options are repeatable:
+
+```bash
+./download.sh --prior ffhq256
+./download.sh --prior microscopy --dataset microscopy
+./download.sh --prior inv_scatter --dataset inv_scatter
+```
+
+Download every prior used by the current DiffOps presets, every available
+test dataset, or both:
+
+```bash
+./download.sh --prior_all
+./download.sh --dataset_all
+./download.sh --prior_all --dataset_all
+```
+
+Available prior names are `ffhq256`, `inv_scatter`, `mri_knee`, `blackhole`,
+and `microscopy`. They are saved under `checkpoints/`. `--prior_all` does not
+download unused FWI, brain-MRI, Navier–Stokes, or rectified-flow priors.
+
+Available dataset names are `inv_scatter`, `mri_knee`, `blackhole`, and
+`microscopy`. The first three download their official InverseBench test
+archives from [CaltechData](https://data.caltech.edu/records/zg89b-mpv16) and
+extract them under `data/`. The microscopy test data is a published
+[Google Drive folder](https://drive.google.com/drive/folders/1Kkpp78wpJXZYBQI37OEaHJp3pHoFIAab?usp=sharing),
+so `--dataset microscopy` prints that link for manual download. Place its PNG
+files under `data/microscopy`. The FFHQ PNG test set is not included in the
+InverseBench data record; provide a local PNG directory through
+`problem.data.root`.
+
+The download script requires `curl`, `unzip`, and `gdown`. Downloaded archives
+are retained under `data/`; `--dataset_all` downloads about 2.45 GB of archives,
+almost all of which is the knee MRI test set.
+
+The optional KernelWizard model for nonlinear blur is separate from the
+diffusion priors:
+
+```bash
+./download.sh --kernelwizard
+```
+
+After downloading the black-hole data, build its observation setup once:
+
+```bash
+python3 scripts/setup_blackhole.py \
+  --root data/blackhole/test --obs-root data/blackhole/measure \
+  --out checkpoints/blackhole/bh_setup.pt
+```
+
+Run `./download.sh --help` for the complete command summary. Science dataset
+formats are described in [datasets.py](datasets.py).
 
 ## Quickstart
 
@@ -59,7 +107,7 @@ python main.py problem=gaussian_blur algorithm=fista \
   exp_name=fista_demo
 ```
 
-After configuring the FFHQ checkpoint, run DiffOps with an FFT data step:
+After downloading the FFHQ checkpoint, run DiffOps with an FFT data step:
 
 ```bash
 python main.py problem=gaussian_blur algorithm=diffops \

@@ -1,6 +1,6 @@
 # fastMRI knee MVUE prior (EDM, DhariwalUNet, 2ch = complex @320).
 name: mri_knee
-ckpt: /groups/showard/hchen27/InverseBench/checkpoints/MRI-knee.pt
+ckpt: checkpoints/MRI-knee.pt
 model:
   _target_: models.precond.EDMPrecond
   model_type: DhariwalUNet

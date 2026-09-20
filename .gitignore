@@ -31,3 +31,6 @@ scripts/*
 
 # flow-prior checkpoints (bash download.sh restores)
 checkpoints/
+
+# downloaded datasets (bash download.sh restores)
+/data/

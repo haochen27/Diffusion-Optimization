@@ -25,7 +25,7 @@ data_fidelity:
   sigma: 1.0
 data:
   _target_: datasets.MRIKneeLMDB
-  root: /groups/showard/hchen27/InverseBench/datasets/knee_test_lmdb
+  root: data/knee_test_lmdb
   num_images: 10
   image_size: [320, 320]
 evaluator:

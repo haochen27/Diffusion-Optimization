@@ -27,7 +27,7 @@ operator:
   device: ${device}
 data:
   _target_: datasets.MicroscopyDataset
-  root: /groups/showard/hchen27/InverseBench/datasets/microscopy
+  root: data/microscopy
   num_images: 5
   resolution: 512
 evaluator:

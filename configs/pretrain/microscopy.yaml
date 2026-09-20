@@ -1,7 +1,7 @@
 # Fluorescence-microscopy prior (EDM, custom UNet, 1ch @512).
 # sigma_data 0.4; PyTorch-Lightning checkpoint (loader strips the prefix).
 name: microscopy
-ckpt: /groups/showard/hchen27/InverseBench/checkpoints/microscopy.ckpt
+ckpt: checkpoints/microscopy.ckpt
 model:
   _target_: models.microscopy.MicroscopyEDMPrecond
   img_resolution: 512
