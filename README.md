@@ -35,7 +35,6 @@ python -m pip install -r requirements.txt
 ```
 
 Use a PyTorch installation appropriate for your CPU or CUDA environment.
-On the project's cluster, `module load pytorch/2.9.1` provides the runtime.
 Science datasets stored in LMDB additionally require `python -m pip install lmdb`.
 
 Datasets and pretrained weights are not bundled. Use `download.sh` for the
